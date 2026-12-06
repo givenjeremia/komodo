@@ -1,81 +1,42 @@
 
-name: Deploy Komodo Mlipir
-
-on:
-  push:
-    branches:
-      - main
-  workflow_dispatch:
-
-concurrency:
-  group: komodo-production
-  cancel-in-progress: false
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup SSH
-        uses: webfactory/ssh-agent@v0.9.0
-        with:
-          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
-
-      - name: Configure SSH
-        run: |
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-
-      - name: Test VPS Connection
-        run: |
-          ssh -p "${{ secrets.VPS_PORT || '22' }}" \
-            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            "echo VPS connected"
-
-      - name: Sync Project
-        run: |
-          rsync -az --delete \
-            --exclude='.git/' \
-            --exclude='.github/' \
-            --exclude='.env' \
-            --exclude='media/' \
-            --exclude='staticfiles/' \
-            --exclude='__pycache__/' \
-            --exclude='.venv/' \
-            --exclude='venv/' \
-            -e "ssh -p ${{ secrets.VPS_PORT || '22' }}" \
-            ./ ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/komodo/
-
       - name: Deploy Application
         run: |
           ssh -p "${{ secrets.VPS_PORT || '22' }}" \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} << 'EOF'
-            set -e
+            set -eux
 
+            echo "=== USER ==="
+            whoami
+
+            echo "=== DIRECTORY ==="
             cd /var/www/komodo
+            pwd
+            ls -lah
 
-            echo "Building Docker images..."
+            echo "=== DOCKER ==="
+            docker ps -a
+            docker compose version
+
+            echo "=== COMPOSE SERVICES ==="
+            docker compose config --services
+
+            echo "=== BUILD ==="
             docker compose build
 
-            echo "Checking Django..."
-            docker compose run --rm --no-deps web python manage.py check
-
-            echo "Running migrations..."
+            echo "=== MIGRATE ==="
             docker compose run --rm web python manage.py migrate --noinput
 
-            echo "Collecting static files..."
+            echo "=== COLLECT STATIC ==="
             docker compose run --rm web python manage.py collectstatic --noinput
 
-            echo "Starting application and worker..."
-            docker compose up -d --remove-orphans
+            echo "=== START CONTAINERS ==="
+            docker compose up -d --build --remove-orphans
 
-            echo "Container status:"
-            docker compose ps
+            echo "=== VERIFY CONTAINERS ==="
+            docker compose ps -a
+            docker ps -a
 
-            echo "Deployment completed!"
-          EOF
+            echo "=== LOGS ==="
+            docker compose logs --tail=50
+
+            EOF
