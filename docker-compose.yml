@@ -1,36 +1,37 @@
 
 services:
   web:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
     container_name: komodo_web
     restart: unless-stopped
 
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
+    ports:
+      - "127.0.0.1:8000:8000"
+
     volumes:
       - /var/www/komodo/media:/app/media
       - /var/www/komodo/staticfiles:/app/staticfiles
 
-    ports:
-      - "127.0.0.1:8000:8000"
-
-    command: >
-      gunicorn config.wsgi:application
-      --bind 0.0.0.0:8000
-      --workers 2
-      --threads 2
-      --timeout 150
+    command:
+      - gunicorn
+      - config.wsgi:application
+      - --bind
+      - 0.0.0.0:8000
+      - --workers
+      - "2"
+      - --threads
+      - "2"
+      - --timeout
+      - "150"
 
     mem_limit: 1500m
-    cpus: 1.0
+    cpus: 0.75
 
   worker:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
     container_name: komodo_worker
     restart: unless-stopped
 
@@ -40,8 +41,11 @@ services:
     volumes:
       - /var/www/komodo/media:/app/media
 
-    command: >
-      python manage.py run_training_worker
+    command:
+      - python
+      - manage.py
+      - run_training_worker
 
     mem_limit: 4g
     cpus: 1.0
+

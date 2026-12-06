@@ -58,11 +58,11 @@ ASGI_APPLICATION = "config.asgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("DB_NAME", "komodo_ml"),
-        "USER": os.getenv("DB_USER", "postgres"),
-        "PASSWORD": os.getenv("DB_PASSWORD", "root"),
-        "HOST": os.getenv("DB_HOST", "127.0.0.1"),
-        "PORT": os.getenv("DB_PORT", "5435"),
+        "NAME": os.getenv("DB_NAME", "komodo_db"),
+        "USER": os.getenv("DB_USER", "komodo_user"),
+        "PASSWORD": os.getenv("DB_PASSWORD", "PASSWORD_DATABASE"),
+        "HOST": os.getenv("DB_HOST", "212.85.27.116"),
+        "PORT": os.getenv("DB_PORT", "5432"),
         "CONN_MAX_AGE": 60,
     }
 }
