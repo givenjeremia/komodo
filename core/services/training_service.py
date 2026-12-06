@@ -189,35 +189,83 @@ def train_experiment(job_id):
         candidate_sequence = 0
         best_so_far = float("inf")
 
+        # Cache berdasarkan parameter efektif setelah decoding.
+        # Beberapa posisi kontinu KMA dapat menghasilkan konfigurasi
+        # parameter yang sama, terutama pada parameter choice dan SVR.
+        fitness_cache = {}
+
         def objective(vector, iteration=0, sequence=0, phase="initial"):
             nonlocal candidate_sequence, best_so_far
+
             params = decode_parameters(vector, spec["space"])
-            fold_rmse = []
-            try:
-                pipe = build_pipeline(exp.model_type, params, X_train)
-                scores = cross_val_score(
-                    pipe, X_train, y_train, cv=cv,
-                    scoring="neg_root_mean_squared_error", n_jobs=1,
-                    error_score="raise",
-                )
-                fold_rmse = [float(-score) for score in scores]
-                fitness = float(np.mean(fold_rmse))
-                if not np.isfinite(fitness):
-                    fitness = 1e12
-            except Exception:
-                fitness = 1e12
+
+            # Parameter yang tidak relevan untuk kernel SVR sudah dibuang
+            # oleh decode_parameters(), sehingga cache key mewakili model
+            # yang benar-benar akan dilatih.
+            cache_key = json.dumps(
+                params,
+                sort_keys=True,
+                separators=(",", ":"),
+                default=str,
+            )
+
+            if cache_key in fitness_cache:
+                fitness, fold_rmse = fitness_cache[cache_key]
+            else:
                 fold_rmse = []
+
+                try:
+                    pipe = build_pipeline(
+                        exp.model_type,
+                        params,
+                        X_train,
+                    )
+
+                    scores = cross_val_score(
+                        pipe,
+                        X_train,
+                        y_train,
+                        cv=cv,
+                        scoring="neg_root_mean_squared_error",
+                        n_jobs=1,
+                        error_score="raise",
+                    )
+
+                    fold_rmse = [float(-score) for score in scores]
+                    fitness = float(np.mean(fold_rmse))
+
+                    if not np.isfinite(fitness):
+                        fitness = 1e12
+                        fold_rmse = []
+
+                except Exception:
+                    # Kandidat yang gagal diberi penalti agar KMA dapat
+                    # melanjutkan pencarian kandidat lainnya.
+                    fitness = 1e12
+                    fold_rmse = []
+
+                fitness_cache[cache_key] = (fitness, fold_rmse)
+
             candidate_sequence += 1
+
             is_best = fitness < best_so_far
             if is_best:
                 best_so_far = fitness
+
+            # Semua kandidat tetap dicatat, termasuk yang memakai cache.
             OptimizationCandidate.objects.create(
-                run=run, iteration=int(iteration), sequence=candidate_sequence,
-                phase=phase, parameters=params,
-                vector=[float(v) for v in vector], fitness=fitness,
-                cv_scores=fold_rmse, is_best_so_far=is_best,
+                run=run,
+                iteration=int(iteration),
+                sequence=candidate_sequence,
+                phase=phase,
+                parameters=params,
+                vector=[float(v) for v in vector],
+                fitness=float(fitness),
+                cv_scores=fold_rmse,
+                is_best_so_far=is_best,
             )
-            return fitness
+
+            return float(fitness)
 
         def persist_iteration(iteration, population, fitness_values):
             snapshot = []
@@ -227,7 +275,6 @@ def train_experiment(job_id):
                     "fitness": float(fitness),
                     "parameters": decode_parameters(vector, spec["space"]),
                 })
-            best_idx = int(np.argmin(fitness_values))
             OptimizationIteration.objects.update_or_create(
                 run=run, iteration=int(iteration),
                 defaults={
@@ -272,6 +319,9 @@ def train_experiment(job_id):
             "target": exp.target_column,
             "model": exp.model_type,
             "model_label": spec.get("label", exp.model_type),
+            "candidate_evaluations": int(candidate_sequence),
+            "unique_configurations_evaluated": int(len(fitness_cache)),
+            "fitness_cache_hits": int(candidate_sequence - len(fitness_cache)),
         })
         _save_predictions(run, "optimized", y_test, optimized_predictions)
 
