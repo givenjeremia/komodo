@@ -11,15 +11,28 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.getenv("SECRET_KEY", "development-only-change-me")
 DEBUG = os.getenv("DEBUG", "True").lower() == "true"
 
-ALLOWED_HOSTS = [
-    x.strip()
-    for x in os.getenv(
-        "ALLOWED_HOSTS",
-        "127.0.0.1,localhost,212.85.27.116,tesis.givenjeremia.com,www.tesis.givenjeremia.com"
-    ).split(",")
-    if x.strip()
+# ALLOWED_HOSTS = [
+#     x.strip()
+#     for x in os.getenv(
+#         "ALLOWED_HOSTS",
+#         "127.0.0.1,localhost,212.85.27.116,tesis.givenjeremia.com,www.tesis.givenjeremia.com"
+#     ).split(",")
+#     if x.strip()
+# ]
+CSRF_TRUSTED_ORIGINS = [
+    "https://tesis.givenjeremia.com",
+    "https://www.tesis.givenjeremia.com",
 ]
 
+ALLOWED_HOSTS = [
+    "tesis.givenjeremia.com",
+    "www.tesis.givenjeremia.com",
+    "212.85.27.116",
+    "localhost",
+    "127.0.0.1",
+]
+
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
