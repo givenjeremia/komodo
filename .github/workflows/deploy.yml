@@ -134,7 +134,7 @@ jobs:
           echo ""
           echo "=== 4. DJANGO SYSTEM CHECK ==="
 
-          docker compose run --rm web python manage.py check
+          docker compose run --rm -T --interactive=false web python manage.py check
 
           echo ""
           echo "DJANGO SYSTEM CHECK PASSED"
@@ -145,7 +145,7 @@ jobs:
           echo ""
           echo "=== 5. DATABASE MIGRATIONS ==="
 
-          docker compose run --rm web python manage.py migrate --noinput
+          docker compose run --rm -T --interactive=false web python manage.py migrate --noinput
 
           echo ""
           echo "DATABASE MIGRATIONS COMPLETED"
@@ -156,7 +156,7 @@ jobs:
           echo ""
           echo "=== 6. COLLECT STATIC FILES ==="
 
-          docker compose run --rm web python manage.py collectstatic --noinput
+          docker compose run --rm -T --interactive=false web python manage.py collectstatic --noinput
 
           echo ""
           echo "STATIC FILES COLLECTED"
@@ -178,12 +178,15 @@ jobs:
           echo ""
           echo "=== 8. WAITING FOR CONTAINERS ==="
 
+          CONTAINERS_READY=false
+
           for i in $(seq 1 30); do
 
               WEB_STATUS=$(docker compose ps --status running --services | grep -x web || true)
               WORKER_STATUS=$(docker compose ps --status running --services | grep -x worker || true)
 
               if [ "$WEB_STATUS" = "web" ] && [ "$WORKER_STATUS" = "worker" ]; then
+                  CONTAINERS_READY=true
                   echo "WEB AND WORKER ARE RUNNING"
                   break
               fi
@@ -192,6 +195,13 @@ jobs:
               sleep 2
 
           done
+
+          if [ "$CONTAINERS_READY" != "true" ]; then
+              echo "ERROR: CONTAINERS DID NOT START"
+              docker compose ps -a
+              docker compose logs --tail=100
+              exit 1
+          fi
 
           # --------------------------------------
           # 9. VERIFY WEB CONTAINER
@@ -222,29 +232,60 @@ jobs:
           echo "WORKER CONTAINER STARTED SUCCESSFULLY"
 
           # --------------------------------------
-          # 11. SHOW CONTAINER STATUS
+          # 11. HTTP HEALTH CHECK
           # --------------------------------------
           echo ""
-          echo "=== 11. DOCKER CONTAINER STATUS ==="
+          echo "=== 11. DJANGO HTTP HEALTH CHECK ==="
+
+          HEALTH_OK=false
+
+          for i in $(seq 1 30); do
+
+              if curl -fsS --max-time 5 \
+                  http://127.0.0.1:8000/ \
+                  -o /dev/null; then
+
+                  HEALTH_OK=true
+                  echo "DJANGO HTTP HEALTH CHECK PASSED"
+                  break
+              fi
+
+              echo "Waiting for Django HTTP response... ($i/30)"
+              sleep 2
+
+          done
+
+          if [ "$HEALTH_OK" != "true" ]; then
+              echo "ERROR: DJANGO HTTP HEALTH CHECK FAILED"
+              docker compose logs --tail=100 web
+              exit 1
+          fi
+
+          # --------------------------------------
+          # 12. DOCKER CONTAINER STATUS
+          # --------------------------------------
+          echo ""
+          echo "=== 12. DOCKER CONTAINER STATUS ==="
 
           docker compose ps -a
 
           # --------------------------------------
-          # 12. SHOW APPLICATION LOGS
+          # 13. APPLICATION LOGS
           # --------------------------------------
           echo ""
-          echo "=== 12. APPLICATION LOGS ==="
+          echo "=== 13. APPLICATION LOGS ==="
 
           docker compose logs --tail=50 web worker
 
           # --------------------------------------
-          # 13. FINAL RESULT
+          # 14. FINAL RESULT
           # --------------------------------------
           echo ""
           echo "======================================"
           echo "KOMODO MLIPIR DEPLOYMENT SUCCESSFUL"
           echo "WEB: RUNNING"
           echo "WORKER: RUNNING"
+          echo "DJANGO HTTP: HEALTHY"
           echo "======================================"
 
           EOF
