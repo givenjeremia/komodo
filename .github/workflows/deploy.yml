@@ -1,42 +1,150 @@
 
-      - name: Deploy Application
+name: Deploy Komodo Mlipir
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+concurrency:
+  group: komodo-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to VPS
+    runs-on: ubuntu-latest
+
+    steps:
+      # ==========================================
+      # 1. CHECKOUT SOURCE CODE
+      # ==========================================
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # ==========================================
+      # 2. SETUP SSH
+      # ==========================================
+      - name: Setup SSH Agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
+
+          chmod 600 ~/.ssh/known_hosts
+
+      # ==========================================
+      # 3. TEST CONNECTION
+      # ==========================================
+      - name: Test VPS Connection
+        run: |
+          ssh -p "${{ secrets.VPS_PORT || '22' }}" \
+            -o BatchMode=yes \
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
+            "whoami && docker --version && docker compose version"
+
+      # ==========================================
+      # 4. SYNC PROJECT
+      # ==========================================
+      - name: Sync Project to VPS
+        run: |
+          rsync -az --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='.env' \
+            --exclude='media/' \
+            --exclude='staticfiles/' \
+            --exclude='__pycache__/' \
+            --exclude='*.pyc' \
+            --exclude='.venv/' \
+            --exclude='venv/' \
+            --exclude='node_modules/' \
+            -e "ssh -p ${{ secrets.VPS_PORT || '22' }}" \
+            ./ ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/komodo/
+
+      # ==========================================
+      # 5. DEPLOY APPLICATION
+      # ==========================================
+      - name: Build and Deploy
         run: |
           ssh -p "${{ secrets.VPS_PORT || '22' }}" \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} << 'EOF'
-            set -eux
 
-            echo "=== USER ==="
-            whoami
+            set -Eeuo pipefail
 
-            echo "=== DIRECTORY ==="
             cd /var/www/komodo
-            pwd
-            ls -lah
 
-            echo "=== DOCKER ==="
-            docker ps -a
+            echo "=================================="
+            echo "DEPLOYMENT STARTED"
+            echo "=================================="
+
+            # Check environment
+            echo "=== SERVER INFORMATION ==="
+            whoami
+            pwd
+            docker --version
             docker compose version
 
-            echo "=== COMPOSE SERVICES ==="
+            # Check compose file
+            echo "=== COMPOSE CONFIGURATION ==="
             docker compose config --services
 
-            echo "=== BUILD ==="
+            # Build images
+            echo "=== BUILD DOCKER IMAGES ==="
             docker compose build
 
-            echo "=== MIGRATE ==="
+            # Django system check
+            echo "=== DJANGO CHECK ==="
+            docker compose run --rm web python manage.py check
+
+            # Database migrations
+            echo "=== DATABASE MIGRATIONS ==="
             docker compose run --rm web python manage.py migrate --noinput
 
+            # Collect static files
             echo "=== COLLECT STATIC ==="
             docker compose run --rm web python manage.py collectstatic --noinput
 
+            # Start application
             echo "=== START CONTAINERS ==="
-            docker compose up -d --build --remove-orphans
+            docker compose up -d --remove-orphans
 
-            echo "=== VERIFY CONTAINERS ==="
+            # Verify containers
+            echo "=== CONTAINER STATUS ==="
             docker compose ps -a
-            docker ps -a
 
-            echo "=== LOGS ==="
+            # Verify expected services are running
+            echo "=== VERIFY WEB ==="
+            docker compose ps --status running --services | grep -qx web
+
+            echo "=== VERIFY WORKER ==="
+            docker compose ps --status running --services | grep -qx worker
+
+            # Display logs
+            echo "=== APPLICATION LOGS ==="
             docker compose logs --tail=50
 
-            EOF
+            echo "=================================="
+            echo "DEPLOYMENT SUCCESSFUL"
+            echo "=================================="
+
+          EOF
+
+      # ==========================================
+      # 6. FINAL RESULT
+      # ==========================================
+      - name: Deployment Completed
+        if: success()
+        run: echo "Komodo Mlipir successfully deployed!"
+
+      - name: Deployment Failed
+        if: failure()
+        run: echo "Deployment failed. Check logs above."
