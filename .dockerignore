@@ -1,0 +1,12 @@
+.git
+.github
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+.DS_Store
+.env
+media
+staticfiles
+deploy_data

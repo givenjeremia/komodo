@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Evaluasi Eksperimen ML{% endblock %}
+{% block content %}
+<style>
+.eval-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}.eval-head h1{margin:0;font-size:28px}.eval-sub{color:#64748b;margin:5px 0 0}.filter-grid{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr)) auto auto;gap:12px;align-items:end}.filter-grid label{display:block;font-size:12px;color:#64748b}.filter-grid select{margin:5px 0 0}.kpi{display:flex;align-items:center;gap:12px}.kpi-icon{width:42px;height:42px;border-radius:13px;background:#edf3ff;color:#2457d6;display:grid;place-items:center;font-size:20px}.kpi small{display:block}.kpi strong{font-size:25px}.eval-tabs{display:flex;gap:20px;border-bottom:1px solid #e2e8f0;margin:4px 0 18px;padding-bottom:12px;color:#2457d6;font-weight:700}.chart-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.chart-card h3{font-size:15px;margin:0 0 15px}.chart-card canvas{width:100%;max-height:260px}.wide{grid-column:span 2}.table-wrap{overflow:auto}.matrix td{text-align:center;font-weight:700}.value-pill{display:inline-block;padding:4px 9px;border-radius:7px;background:#e0f2fe;color:#075985;font-weight:700}.status-chip{display:inline-block;padding:4px 9px;border-radius:20px;background:#e8eefc;color:#173b91;font-size:12px}.status-completed{background:#dcfce7;color:#166534}.status-failed{background:#fee2e2;color:#991b1b}.status-running{background:#fef3c7;color:#92400e}.muted-cell{color:#94a3b8}.section-title{margin:0 0 14px;font-size:18px}.best-card{background:linear-gradient(135deg,#f0f6ff,#fff);border-color:#cfe0ff}.best-card strong{font-size:22px}.table-actions a{white-space:nowrap}.thesis-highlight{border:2px solid #2563eb;background:linear-gradient(135deg,#eff6ff 0%,#fff 65%);}.thesis-intro{color:#475569;margin:-5px 0 18px}.model-compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.model-compare{border:1px solid #dbeafe;border-radius:12px;padding:16px;background:#fff}.model-compare h3{margin:0 0 4px;font-size:17px}.compare-count{font-size:12px;color:#64748b;margin-bottom:12px}.metric-compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.metric-box{background:#f8fafc;border-radius:9px;padding:10px;min-width:0}.metric-box small{display:block;color:#64748b;font-size:11px}.metric-box strong{display:block;font-size:15px;margin:5px 0;overflow-wrap:anywhere}.metric-box .delta{font-size:11px;font-weight:700}.delta.good{color:#15803d}.delta.bad{color:#b91c1c}.delta.neutral{color:#64748b}.compare-legend{font-size:12px;color:#64748b;margin:0 0 14px}.no-compare{padding:18px;background:#f8fafc;border-radius:10px;color:#64748b}.run-config{margin-top:14px;border-top:1px solid #e2e8f0;padding-top:12px}.run-config summary{cursor:pointer;font-weight:700;color:#334155;font-size:13px}.run-config-list{display:grid;gap:10px;margin-top:10px}.run-config-item{background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:11px}.run-config-item h4{margin:0 0 8px;font-size:13px}.config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.config-block{font-size:12px;min-width:0}.config-block b{display:block;color:#475569;margin-bottom:4px}.config-block code{display:block;white-space:normal;overflow-wrap:anywhere;background:#fff;padding:6px;border-radius:6px;color:#0f172a}.config-meta{font-size:12px;color:#64748b;margin:0 0 8px}.best-run-panel{margin-top:14px;padding:13px;border:1px solid #bfdbfe;border-radius:10px;background:#f8fbff}.best-run-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.best-run-heading h4{margin:3px 0 8px;font-size:14px}.best-run-kicker{font-size:10px;font-weight:800;letter-spacing:.05em;color:#1d4ed8}.best-run-metrics{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 12px}.best-run-metrics span{font-size:12px;color:#64748b;background:#fff;padding:7px 10px;border-radius:7px}.best-run-metrics b{color:#0f172a;margin-left:4px}.best-run-panel .config-grid{margin-top:8px}@media(max-width:760px){.model-compare-grid{grid-template-columns:1fr}.metric-compare{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1000px){.filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.chart-grid{grid-template-columns:1fr 1fr}.wide{grid-column:span 2}}
+@media(max-width:640px){.filter-grid,.chart-grid{grid-template-columns:1fr}.wide{grid-column:auto}.eval-head h1{font-size:23px}}
+
+.eval-tabs{display:flex;gap:8px;overflow-x:auto;border-bottom:1px solid #e2e8f0;margin:4px 0 18px;padding:0 0 10px;color:inherit;font-weight:600}
+.eval-tab{flex:0 0 auto;border:1px solid #dbe3ef;background:#fff;color:#475569;border-radius:9px;padding:10px 14px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.eval-tab:hover{background:#f8fafc;color:#1d4ed8}
+.eval-tab.active{background:#1d4ed8;border-color:#1d4ed8;color:#fff;box-shadow:0 3px 10px rgba(37,99,235,.16)}
+.tab-panel{display:none;animation:tabFade .18s ease}
+.tab-panel.active{display:block}
+@keyframes tabFade{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+.summary-intro{margin:0 0 16px;color:#64748b;line-height:1.65}.summary-section{margin:0 0 16px}.summary-section h2{font-size:18px;margin:0 0 5px}.summary-section p{font-size:13px;color:#64748b;margin:0 0 12px}.summary-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.summary-chart-card{min-width:0}.summary-chart-card .chart-frame{position:relative;width:100%;height:320px;min-height:320px;max-height:320px;overflow:hidden}.summary-chart-card .chart-frame canvas{display:block;width:100% !important;height:100% !important;max-height:100% !important}.summary-chart-card.full{grid-column:1/-1}.summary-chart-card.full .chart-frame{height:390px;min-height:390px;max-height:390px}.summary-note{font-size:12px;color:#64748b;line-height:1.6;margin-top:8px}.research-callout{border-left:4px solid #2563eb;background:#eff6ff;padding:13px 15px;border-radius:8px;color:#334155;font-size:13px;line-height:1.65;margin:14px 0 18px}
+@media(max-width:760px){.summary-chart-grid{grid-template-columns:1fr}.summary-chart-card.full{grid-column:auto}.summary-chart-card .chart-frame,.summary-chart-card.full .chart-frame{height:280px;min-height:280px;max-height:280px}}
+
+</style>
+<div class="eval-head">
+  <div><h1>Evaluasi Eksperimen</h1><p class="eval-sub">Analisis performa seluruh training berdasarkan dataset, model, dan metrik evaluasi.</p></div>
+  <a class="btn secondary" href="{% url 'experiment_list' %}">Daftar Eksperimen</a>
+</div>
+<div class="card">
+  <form method="get" class="filter-grid">
+    <div><label for="dataset">Dataset</label><select id="dataset" name="dataset"><option value="all">Semua Dataset</option>{% for ds in datasets_filter %}<option value="{{ ds.pk }}" {% if selected_dataset == ds.pk|stringformat:'s' %}selected{% endif %}>{{ ds.name }}</option>{% endfor %}</select></div>
+    <div><label for="model">Model</label><select id="model" name="model"><option value="all">Semua Model</option>{% for key,label in model_choices %}<option value="{{ key }}" {% if selected_model == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label for="status">Status</label><select id="status" name="status"><option value="all" {% if selected_status == 'all' %}selected{% endif %}>Semua Status</option><option value="completed" {% if selected_status == 'completed' %}selected{% endif %}>Completed</option><option value="running" {% if selected_status == 'running' %}selected{% endif %}>Running</option><option value="failed" {% if selected_status == 'failed' %}selected{% endif %}>Failed</option></select></div>
+    <div><label for="period">Periode</label><select id="period" name="period"><option value="all" {% if selected_period == 'all' %}selected{% endif %}>Semua Waktu</option><option value="7" {% if selected_period == '7' %}selected{% endif %}>7 Hari</option><option value="30" {% if selected_period == '30' %}selected{% endif %}>30 Hari</option><option value="90" {% if selected_period == '90' %}selected{% endif %}>90 Hari</option><option value="365" {% if selected_period == '365' %}selected{% endif %}>1 Tahun</option></select></div>
+    <button class="btn" type="submit">Terapkan</button><a class="btn secondary" href="{% url 'experiment_evaluation' %}">Reset</a>
+  </form>
+</div>
+<div class="grid">
+  <div class="card kpi"><div class="kpi-icon">⚗</div><div><small>Total Training</small><strong>{{ total_runs }}</strong></div></div>
+  <div class="card kpi"><div class="kpi-icon">✓</div><div><small>Completed</small><strong>{{ completed_count }}</strong></div></div>
+  <div class="card kpi"><div class="kpi-icon">▤</div><div><small>Dataset</small><strong>{{ dataset_count }}</strong></div></div>
+  <div class="card kpi"><div class="kpi-icon">◇</div><div><small>Model diuji</small><strong>{{ model_count }}</strong></div></div>
+  <div class="card kpi best-card"><div class="kpi-icon">🏆</div><div><small>R² terbaik (hasil optimized)</small>{% if best_model %}<strong>{{ best_model.value }}</strong><div><small>{{ best_model.label }} · {{ best_model.dataset }}</small></div>{% else %}<strong>-</strong>{% endif %}</div></div>
+</div>
+<nav class="eval-tabs" role="tablist" aria-label="Navigasi evaluasi">
+  <button type="button" class="eval-tab active" role="tab" aria-selected="true" aria-controls="tab-ringkasan" data-tab="tab-ringkasan">▣ Ringkasan</button>
+  <button type="button" class="eval-tab" role="tab" aria-selected="false" aria-controls="tab-model" data-tab="tab-model">◈ Per Model</button>
+  <button type="button" class="eval-tab" role="tab" aria-selected="false" aria-controls="tab-dataset" data-tab="tab-dataset">▤ Per Dataset</button>
+  <button type="button" class="eval-tab" role="tab" aria-selected="false" aria-controls="tab-baseline" data-tab="tab-baseline">⇄ Baseline vs Optimasi</button>
+  <button type="button" class="eval-tab" role="tab" aria-selected="false" aria-controls="tab-history" data-tab="tab-history">◷ Riwayat</button>
+</nav>
+<section class="tab-panel" id="tab-baseline" role="tabpanel">
+<div class="card thesis-highlight" id="baseline-vs-optimasi">
+  <h2 class="section-title">Baseline vs Optimasi Komodo Mlipir per Model</h2>
+  <p class="thesis-intro">Fokus utama evaluasi penelitian: membandingkan performa model sebelum dan sesudah optimasi hiperparameter KMA. Nilai merupakan rata-rata run completed pada filter yang dipilih dan hanya pasangan baseline–optimized yang sama-sama memiliki metrik.</p>
+  <p class="compare-legend"><strong>Interpretasi:</strong> RMSE dan MAE semakin rendah semakin baik (penurunan ditampilkan dalam %). R² semakin tinggi semakin baik (ditampilkan sebagai selisih nilai R²).</p>
+  <div class="model-compare-grid">
+    {% for item in per_model_comparison %}
+    <div class="model-compare">
+      <h3>{{ item.label }}</h3>
+      <div class="compare-count">{{ item.count }} run dengan pasangan metrik baseline dan optimized</div>
+      <div class="metric-compare">
+        <div class="metric-box"><small>RMSE · Baseline → Optimized</small><strong>{% if item.metrics.rmse.baseline != None %}{{ item.metrics.rmse.baseline }} → {{ item.metrics.rmse.optimized }}{% else %}-{% endif %}</strong><span class="delta {% if item.metrics.rmse.improvement > 0 %}good{% elif item.metrics.rmse.improvement < 0 %}bad{% else %}neutral{% endif %}">{% if item.metrics.rmse.improvement != None %}{% if item.metrics.rmse.improvement > 0 %}Turun {% else %}Naik {% endif %}{{ item.metrics.rmse.improvement|floatformat:2|cut:"-" }}%{% else %}Belum ada data{% endif %}</span></div>
+        <div class="metric-box"><small>MAE · Baseline → Optimized</small><strong>{% if item.metrics.mae.baseline != None %}{{ item.metrics.mae.baseline }} → {{ item.metrics.mae.optimized }}{% else %}-{% endif %}</strong><span class="delta {% if item.metrics.mae.improvement > 0 %}good{% elif item.metrics.mae.improvement < 0 %}bad{% else %}neutral{% endif %}">{% if item.metrics.mae.improvement != None %}{% if item.metrics.mae.improvement > 0 %}Turun {% else %}Naik {% endif %}{{ item.metrics.mae.improvement|floatformat:2|cut:"-" }}%{% else %}Belum ada data{% endif %}</span></div>
+        <div class="metric-box"><small>R² · Baseline → Optimized</small><strong>{% if item.metrics.r2.baseline != None %}{{ item.metrics.r2.baseline }} → {{ item.metrics.r2.optimized }}{% else %}-{% endif %}</strong><span class="delta {% if item.metrics.r2.improvement > 0 %}good{% elif item.metrics.r2.improvement < 0 %}bad{% else %}neutral{% endif %}">{% if item.metrics.r2.improvement != None %}{% if item.metrics.r2.improvement > 0 %}+{% endif %}{{ item.metrics.r2.improvement }} poin R²{% else %}Belum ada data{% endif %}</span></div>
+      </div>
+      {% if item.best_run %}
+      <div class="best-run-panel">
+        <div class="best-run-heading"><div><span class="best-run-kicker">BEST EXPERIMENT · BERDASARKAN R² OPTIMIZED TERTINGGI</span><h4>{{ item.best_run.experiment.name }} · Run {{ item.best_run.run_number }}</h4></div><a class="btn primary" href="{% url 'experiment_detail' item.best_run.experiment_id %}">Buka history eksperimen</a></div>
+        <div class="best-run-metrics"><span>R² optimized <b>{{ item.best_run.optimized_metrics.r2|default_if_none:'-' }}</b></span><span>RMSE optimized <b>{{ item.best_run.optimized_metrics.rmse|default_if_none:'-' }}</b></span><span>MAE optimized <b>{{ item.best_run.optimized_metrics.mae|default_if_none:'-' }}</b></span></div>
+        <div class="config-grid">
+          <div class="config-block"><b>Parameter Baseline</b><code>{% for name,value in item.best_run.baseline_parameters.items %}{{ name }} = {{ value }}{% if not forloop.last %}<br>{% endif %}{% empty %}Tidak tersedia{% endfor %}</code></div>
+          <div class="config-block"><b>Parameter Terbaik hasil KMA</b><code>{% for name,value in item.best_run.optimized_parameters.items %}{{ name }} = {{ value }}{% if not forloop.last %}<br>{% endif %}{% empty %}Tidak tersedia{% endfor %}</code></div>
+          <div class="config-block"><b>Parameter KMA</b><code>Population: {{ item.best_run.split_metadata.kma.population_size|default:item.best_run.experiment.population_size }}<br>Iterations: {{ item.best_run.split_metadata.kma.iterations|default:item.best_run.experiment.iterations }}<br>Random State: {{ item.best_run.split_metadata.kma.random_state|default:item.best_run.random_state }}<br>Search Bounds: {{ item.best_run.split_metadata.kma.search_bounds|default:'-' }}</code></div>
+          <div class="config-block"><b>Random State & Validasi</b><code>Split: {{ item.best_run.split_metadata.random_state|default:item.best_run.random_state }}<br>CV: {{ item.best_run.split_metadata.cv_random_state|default:item.best_run.random_state }}<br>Test size: {{ item.best_run.split_metadata.test_size|default:item.best_run.experiment.test_size }}<br>CV folds: {{ item.best_run.split_metadata.cv_folds|default:item.best_run.experiment.cv_folds }}</code></div>
+        </div>
+        <p class="config-meta">Klik “Buka history eksperimen” untuk melihat seluruh run pada eksperimen ini, riwayat iterasi KMA, kandidat, dan detail evaluasinya.</p>
+      </div>
+      {% else %}<div class="no-compare">Belum ada eksperimen selesai untuk menentukan hasil terbaik.</div>{% endif %}
+      <details class="run-config">
+        <summary>Lihat konfigurasi 10 run terbaru</summary>
+        <div class="run-config-list">
+          {% for run in item.runs %}
+          <div class="run-config-item">
+            <h4>{{ run.experiment.name }} · Run {{ run.run_number }}</h4>
+            <p class="config-meta">Random state: <b>{{ run.random_state }}</b> · Train/Test: {{ run.split_metadata.test_size|default:run.experiment.test_size|floatformat:2 }} · CV: {{ run.split_metadata.cv_folds|default:run.experiment.cv_folds }}-Fold · Scoring: {{ run.split_metadata.cv_scoring|default:"neg_root_mean_squared_error" }}</p>
+            <div class="config-grid">
+              <div class="config-block"><b>Konfigurasi Komodo Mlipir (KMA)</b><code>Population: {{ run.split_metadata.kma.population_size|default:run.experiment.population_size }}<br>Iterations: {{ run.split_metadata.kma.iterations|default:run.experiment.iterations }}<br>KMA Random State: {{ run.split_metadata.kma.random_state|default:run.random_state }}<br>Dimensions: {{ run.split_metadata.kma.dimensions|default:"-" }}<br>Search Bounds: {{ run.split_metadata.kma.search_bounds|default:"-" }}</code></div>
+              <div class="config-block"><b>Baseline Parameters</b><code>{% for name,value in run.baseline_parameters.items %}{{ name }} = {{ value }}{% if not forloop.last %}<br>{% endif %}{% empty %}Tidak tersedia{% endfor %}</code></div>
+              <div class="config-block"><b>Optimized Parameters (hasil KMA)</b><code>{% for name,value in run.optimized_parameters.items %}{{ name }} = {{ value }}{% if not forloop.last %}<br>{% endif %}{% empty %}Tidak tersedia{% endfor %}</code></div>
+              <div class="config-block"><b>Random State & Data Split</b><code>Split random state: {{ run.split_metadata.random_state|default:run.random_state }}<br>CV random state: {{ run.split_metadata.cv_random_state|default:run.random_state }}<br>Train rows: {{ run.split_metadata.train_rows|default:"-" }}<br>Test rows: {{ run.split_metadata.test_rows|default:"-" }}<br>Fitness: {{ run.split_metadata.fitness_metric|default:"Mean CV RMSE" }}</code></div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </details>
+    </div>
+    {% empty %}
+    <div class="no-compare">Belum ada run completed yang memiliki metrik baseline dan optimized untuk dibandingkan.</div>
+    {% endfor %}
+  </div>
+</div>
+</section>
+<section class="tab-panel active" id="tab-ringkasan" role="tabpanel">
+  <div class="card summary-section">
+    <h2>Ikhtisar Hasil Penelitian</h2>
+    <p class="summary-intro">Ringkasan ini menyajikan performa model regresi untuk prediksi hasil panen ikan air tawar, pengaruh optimasi hiperparameter Komodo Mlipir, serta kesesuaian nilai prediksi terhadap data aktual. Seluruh grafik mengikuti filter dataset, model, status, dan periode di atas.</p>
+    <div class="research-callout"><strong>Fokus analisis:</strong> (1) membandingkan performa lima model regresi, (2) mengukur perubahan RMSE, MAE, dan R² setelah optimasi KMA, (3) memeriksa kedekatan prediksi dengan hasil panen aktual, dan (4) mengamati proses konvergensi pencarian hiperparameter.</div>
+  </div>
+  <div class="summary-chart-grid">
+    <div class="card chart-card summary-chart-card"><h3>Perbandingan RMSE Baseline vs Optimasi per Model</h3><div class="chart-frame"><canvas id="rmseCompareModelChart"></canvas></div><div class="summary-note">RMSE lebih rendah menunjukkan kesalahan prediksi yang lebih kecil. Perbandingan menggunakan pasangan run yang memiliki kedua metrik.</div></div>
+    <div class="card chart-card summary-chart-card"><h3>Perbandingan MAE Baseline vs Optimasi per Model</h3><div class="chart-frame"><canvas id="maeCompareModelChart"></canvas></div><div class="summary-note">MAE menunjukkan rata-rata besar kesalahan absolut dalam satuan target hasil panen.</div></div>
+    <div class="card chart-card summary-chart-card"><h3>Perbandingan R² Baseline vs Optimasi per Model</h3><div class="chart-frame"><canvas id="r2CompareModelChart"></canvas></div><div class="summary-note">R² yang lebih tinggi menunjukkan kemampuan model menjelaskan variasi target yang lebih baik.</div></div>
+    <div class="card chart-card summary-chart-card"><h3>Jumlah Eksperimen Selesai per Model</h3><div class="chart-frame"><canvas id="distributionChart"></canvas></div><div class="summary-note">Menunjukkan jumlah run completed pada setiap model dalam filter yang dipilih.</div></div>
+    <div class="card chart-card summary-chart-card full"><h3>Aktual vs Prediksi Hasil Panen — Best Run Optimized Setiap Model</h3><div class="chart-frame"><canvas id="actualPredictedChart"></canvas></div><div class="summary-note">Setiap titik mewakili satu baris data testing dari best run masing-masing model. Titik yang semakin dekat dengan garis diagonal menunjukkan prediksi semakin dekat dengan nilai aktual. Maksimal 300 baris per model ditampilkan.</div></div>
+    <div class="card chart-card summary-chart-card"><h3>Distribusi Residual Prediksi</h3><div class="chart-frame"><canvas id="residualChart"></canvas></div><div class="summary-note">Residual dihitung sebagai prediksi dikurangi aktual. Nilai mendekati nol menunjukkan bias kesalahan yang lebih kecil; distribusi perlu dibaca bersama metrik RMSE dan MAE.</div></div>
+    <div class="card chart-card summary-chart-card"><h3>R² Rata-rata Hasil Optimized per Model</h3><div class="chart-frame"><canvas id="optimizedPerformanceChart"></canvas></div><div class="summary-note">Grafik R², RMSE, dan MAE ditampilkan terpisah pada tab Per Model karena skala dan interpretasinya berbeda.</div></div>
+    <div class="card chart-card summary-chart-card full"><h3>Konvergensi Komodo Mlipir — Rata-rata Best Fitness per Iterasi</h3><div class="chart-frame"><canvas id="convergenceChart"></canvas></div>{% if not convergence %}<small class="muted">Belum ada data iterasi untuk filter ini.</small>{% endif %}<div class="summary-note">Kurva menunjukkan perubahan best fitness (CV RMSE) selama iterasi KMA. Kurva yang stabil dapat mengindikasikan pencarian telah konvergen, tetapi tidak dengan sendirinya membuktikan solusi global optimal.</div></div>
+  </div>
+</section>
+<section class="tab-panel" id="tab-model" role="tabpanel">
+<div class="card">
+  <h2 class="section-title">Ringkasan Performa per Model</h2><div class="table-wrap"><table><thead><tr><th>Model</th><th>Jumlah Training</th><th>Rata-rata R²</th><th>Rata-rata RMSE</th><th>Rata-rata MAE</th></tr></thead><tbody>
+  {% for item in model_summary %}<tr><td><strong>{{ item.label }}</strong></td><td>{{ item.count }}</td><td>{% if item.r2 != None %}<span class="value-pill">{{ item.r2 }}</span>{% else %}-{% endif %}</td><td>{{ item.rmse|default_if_none:'-' }}</td><td>{{ item.mae|default_if_none:'-' }}</td></tr>{% empty %}<tr><td colspan="5" class="muted">Belum ada hasil training completed pada filter ini.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+</section>
+<section class="tab-panel" id="tab-dataset" role="tabpanel">
+<div class="card">
+  <h2 class="section-title">Ringkasan Per Dataset</h2><div class="table-wrap"><table><thead><tr><th>Dataset</th><th>Jumlah Training</th><th>Rata-rata R²</th></tr></thead><tbody>{% for item in dataset_summary %}<tr><td>{{ item.label }}</td><td>{{ item.count }}</td><td>{{ item.r2|default_if_none:'-' }}</td></tr>{% empty %}<tr><td colspan="3" class="muted">Belum ada data dataset untuk filter ini.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+
+<div class="card">
+  <h2 class="section-title">Matriks Performa (R²) — Model vs Dataset</h2><div class="table-wrap"><table class="matrix"><thead><tr><th>Model</th>{% for ds in matrix_datasets %}<th>{{ ds.name }}</th>{% endfor %}</tr></thead><tbody>{% for row in matrix %}<tr><th>{{ row.model }}</th>{% for cell in row.values %}<td>{% if cell.value != None %}{{ cell.value }}{% else %}<span class="muted-cell">-</span>{% endif %}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="6" class="muted">Belum ada matriks performa untuk filter ini.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+</section>
+<section class="tab-panel" id="tab-history" role="tabpanel">
+<div class="card">
+  <h2 class="section-title">Riwayat Evaluasi</h2><div class="table-wrap"><table><thead><tr><th>Eksperimen</th><th>Dataset</th><th>Model</th><th>Status</th><th>Baseline R²</th><th>Optimized R²</th><th>Optimized RMSE</th><th>Mulai</th><th>Aksi</th></tr></thead><tbody>
+  {% for run in recent_runs %}<tr><td><strong>{{ run.experiment.name }}</strong><br><small>#{{ run.experiment_id }} · Run {{ run.run_number }}</small></td><td>{{ run.experiment.dataset.name }}</td><td>{{ run.experiment.get_model_type_display }}</td><td><span class="status-chip status-{{ run.status }}">{{ run.get_status_display }}</span></td><td>{{ run.baseline_metrics.r2|default_if_none:'-' }}</td><td>{{ run.optimized_metrics.r2|default_if_none:'-' }}</td><td>{{ run.optimized_metrics.rmse|default_if_none:'-' }}</td><td>{{ run.started_at|date:'d M Y H:i' }}</td><td class="table-actions"><a class="btn secondary" href="{% url 'experiment_detail' run.experiment_id %}">Detail</a></td></tr>{% empty %}<tr><td colspan="9" class="muted">Belum ada riwayat training.</td></tr>{% endfor %}
+  </tbody></table></div><small class="muted">Maksimal 30 training terbaru ditampilkan pada tabel ini. KPI dan agregasi dihitung dari seluruh training sesuai filter.</small>
+</div>
+</section>
+{{ chart_data|json_script:"evaluation-chart-data" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(() => {
+ const el=document.getElementById('evaluation-chart-data'); if(!el||!window.Chart)return;
+ const d=JSON.parse(el.textContent);
+ const common={responsive:true,maintainAspectRatio:false,resizeDelay:100,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:false}}};
+ const makeGrouped=(id,labels,baseline,optimized,label)=>{const c=document.getElementById(id);if(!c||!labels.length)return;new Chart(c,{type:'bar',data:{labels,datasets:[{label:'Baseline',data:baseline},{label:'Optimized KMA',data:optimized}]},options:{...common,plugins:{legend:{position:'bottom'}},scales:{x:{ticks:{maxRotation:25,minRotation:0}},y:{beginAtZero:false,title:{display:true,text:label}}}}});};
+ makeGrouped('rmseCompareModelChart',d.paired_model_labels,d.baseline_rmse_by_model,d.optimized_rmse_by_model,'RMSE');
+ makeGrouped('maeCompareModelChart',d.paired_model_labels,d.baseline_mae_by_model,d.optimized_mae_by_model,'MAE');
+ makeGrouped('r2CompareModelChart',d.paired_model_labels,d.baseline_r2_by_model,d.optimized_r2_by_model,'R²');
+ const dist=document.getElementById('distributionChart');if(dist&&d.distribution_labels.length)new Chart(dist,{type:'doughnut',data:{labels:d.distribution_labels,datasets:[{label:'Completed runs',data:d.distribution_values}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}});
+ const conv=document.getElementById('convergenceChart');if(conv&&d.convergence_labels.length)new Chart(conv,{type:'line',data:{labels:d.convergence_labels,datasets:[{label:'Best fitness (CV RMSE)',data:d.convergence_values,tension:.25,fill:false,pointRadius:3}]},options:{...common,scales:{x:{title:{display:true,text:'Iterasi'}},y:{beginAtZero:false,title:{display:true,text:'Best fitness (CV RMSE)'}}}}});
+ const pred=document.getElementById('actualPredictedChart');
+ if(pred&&d.prediction_series&&d.prediction_series.length){
+   const all=d.prediction_series.flatMap(series=>series.points);
+   const min=Math.min(...all.map(p=>p.x),...all.map(p=>p.y));const max=Math.max(...all.map(p=>p.x),...all.map(p=>p.y));
+   const datasets=d.prediction_series.map(series=>({label:series.label+' · Run '+series.run,data:series.points,showLine:false,pointRadius:3,pointHoverRadius:5}));
+   datasets.push({label:'Garis prediksi sempurna',data:[{x:min,y:min},{x:max,y:max}],type:'line',showLine:true,pointRadius:0,borderDash:[6,5],borderWidth:2});
+   new Chart(pred,{type:'scatter',data:{datasets},options:{...common,scales:{x:{type:'linear',title:{display:true,text:'Hasil panen aktual'}},y:{type:'linear',title:{display:true,text:'Hasil panen prediksi'}}}}});
+ }
+ const residual=document.getElementById('residualChart');if(residual&&d.residual_labels.length)new Chart(residual,{type:'bar',data:{labels:d.residual_labels,datasets:[{label:'Jumlah data',data:d.residual_values,borderRadius:5}]},options:{...common,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'Residual (Prediksi − Aktual)'},ticks:{maxRotation:35,minRotation:20}},y:{beginAtZero:true,title:{display:true,text:'Frekuensi'}}}}});
+ if(pred&&(!d.prediction_series||!d.prediction_series.length))pred.insertAdjacentHTML('afterend','<p class="summary-note">Belum ada data prediksi testing yang tersimpan untuk best run pada filter ini.</p>');
+ if(residual&&!d.residual_labels.length)residual.insertAdjacentHTML('afterend','<p class="summary-note">Belum ada data residual untuk filter ini.</p>');
+ const optimized=document.getElementById('optimizedPerformanceChart');if(optimized&&d.model_labels.length)new Chart(optimized,{type:'bar',data:{labels:d.model_labels,datasets:[{label:'R² optimized',data:d.model_r2}]},options:{...common,plugins:{legend:{display:false}},scales:{x:{ticks:{maxRotation:25,minRotation:0}},y:{beginAtZero:false,title:{display:true,text:'R²'}}}}});
+  const tabs=[...document.querySelectorAll('.eval-tab')];
+  const panels=[...document.querySelectorAll('.tab-panel')];
+  const activate=(id)=>{
+    tabs.forEach(tab=>{const active=tab.dataset.tab===id;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',active?'true':'false');});
+    panels.forEach(panel=>panel.classList.toggle('active',panel.id===id));
+    panels.filter(panel=>panel.id===id).forEach(panel=>panel.querySelectorAll('canvas').forEach(canvas=>{const chart=window.Chart.getChart(canvas);if(chart)chart.resize();}));
+  };
+  tabs.forEach(tab=>tab.addEventListener('click',()=>activate(tab.dataset.tab)));
+  activate('tab-ringkasan');
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,540 @@
+
+{% extends "base.html" %}
+
+{% block title %}Perbandingan Model Regresi{% endblock %}
+
+{% block content %}
+
+<style>
+    .comparison-page {
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+    }
+
+    .comparison-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .comparison-header h1 {
+        font-size: 25px;
+        font-weight: 750;
+        margin: 0 0 7px;
+        color: #172033;
+    }
+
+    .comparison-subtitle {
+        color: #7b8497;
+        font-size: 13px;
+        margin: 0;
+        line-height: 1.6;
+    }
+
+    .comparison-card {
+        background: #fff;
+        border: 1px solid #e8ebf1;
+        border-radius: 14px;
+        padding: 22px;
+        min-width: 0;
+    }
+
+    .comparison-chart-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+    }
+
+    .chart-card h3 {
+        font-size: 15px;
+        font-weight: 700;
+        color: #293348;
+        margin: 0 0 20px;
+    }
+
+    .chart-wrapper {
+        position: relative;
+        height: 220px;
+        width: 100%;
+    }
+
+    .comparison-table-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 20px;
+    }
+
+    .comparison-table-header h3 {
+        font-size: 17px;
+        font-weight: 750;
+        margin: 0;
+        color: #293348;
+    }
+
+    .comparison-count {
+        font-size: 12px;
+        color: #64748b;
+        background: #f1f5f9;
+        padding: 6px 11px;
+        border-radius: 20px;
+    }
+
+    .comparison-table-wrapper {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    .comparison-table {
+        width: 100%;
+        min-width: 1050px;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    .comparison-table th {
+        background: #f8fafc;
+        color: #64748b;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .4px;
+        padding: 15px 13px;
+        text-align: left;
+        white-space: nowrap;
+        border-top: 1px solid #edf0f4;
+        border-bottom: 1px solid #edf0f4;
+    }
+
+    .comparison-table td {
+        padding: 18px 13px;
+        border-bottom: 1px solid #edf0f4;
+        vertical-align: middle;
+        font-size: 13px;
+        color: #475569;
+    }
+
+    .comparison-table tbody tr:hover {
+        background: #fafcff;
+    }
+
+    .model-name {
+        color: #1e293b;
+        font-weight: 700;
+        line-height: 1.5;
+        max-width: 170px;
+    }
+
+    .experiment-link {
+        color: #5145cd;
+        font-weight: 650;
+        text-decoration: none;
+    }
+
+    .experiment-link:hover {
+        text-decoration: underline;
+    }
+
+    .dataset-name {
+        display: block;
+        margin-top: 5px;
+        color: #94a3b8;
+        font-size: 11px;
+    }
+
+    .version-badge {
+        display: inline-flex;
+        padding: 5px 10px;
+        border-radius: 7px;
+        background: #eff6ff;
+        color: #2563eb;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .metric-value {
+        color: #334155;
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .metric-primary {
+        color: #2563eb;
+        font-weight: 750;
+    }
+
+    .parameter-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 145px;
+        max-width: 220px;
+    }
+
+    .parameter-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 6px 8px;
+        background: #f8fafc;
+        border: 1px solid #edf0f4;
+        border-radius: 6px;
+        font-size: 11px;
+    }
+
+    .parameter-key {
+        color: #64748b;
+        overflow-wrap: anywhere;
+    }
+
+    .parameter-value {
+        color: #334155;
+        font-weight: 700;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
+    .action-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 90px;
+    }
+
+    .action-btn {
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        padding: 8px 12px;
+        border-radius: 7px;
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: 650;
+        white-space: nowrap;
+        transition: .2s ease;
+    }
+
+    .action-btn:hover {
+        transform: translateY(-1px);
+    }
+
+    .action-btn-light {
+        color: #475569;
+        background: #f1f5f9;
+    }
+
+    .action-btn-light:hover {
+        background: #e2e8f0;
+    }
+
+    .action-btn-primary {
+        color: #fff;
+        background: #3156d8;
+    }
+
+    .action-btn-primary:hover {
+        background: #2446bc;
+    }
+
+    .empty-state {
+        padding: 45px 20px !important;
+        text-align: center;
+        color: #94a3b8 !important;
+    }
+
+    @media (max-width: 1000px) {
+        .comparison-chart-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 640px) {
+        .comparison-chart-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .comparison-card {
+            padding: 16px;
+        }
+
+        .comparison-header h1 {
+            font-size: 21px;
+        }
+    }
+</style>
+
+<div class="comparison-page">
+
+    <!-- HEADER -->
+    <div class="comparison-header">
+        <div>
+            <h1>Perbandingan Model Regresi</h1>
+            <p class="comparison-subtitle">
+                Evaluasi performa model berdasarkan hasil pengujian dataset.
+                Peringkat diurutkan berdasarkan nilai Test RMSE terkecil.
+            </p>
+        </div>
+
+        <a class="btn secondary" href="{% url 'experiment_list' %}">
+            Riwayat Eksperimen
+        </a>
+    </div>
+
+    <!-- CHARTS -->
+    <div class="comparison-chart-grid">
+
+        <div class="comparison-card chart-card">
+            <h3>Perbandingan RMSE</h3>
+            <div class="chart-wrapper">
+                <canvas id="rmseChart"></canvas>
+            </div>
+        </div>
+
+        <div class="comparison-card chart-card">
+            <h3>Perbandingan MAE</h3>
+            <div class="chart-wrapper">
+                <canvas id="maeChart"></canvas>
+            </div>
+        </div>
+
+        <div class="comparison-card chart-card">
+            <h3>Perbandingan R²</h3>
+            <div class="chart-wrapper">
+                <canvas id="r2Chart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- TABLE -->
+    <div class="comparison-card">
+
+        <div class="comparison-table-header">
+            <h3>Hasil Evaluasi Model</h3>
+
+            <span class="comparison-count">
+                {{ comparison|length }} Model tersedia
+            </span>
+        </div>
+
+        <div class="comparison-table-wrapper">
+            <table class="comparison-table">
+
+                <thead>
+                    <tr>
+                        <th>Metode Regresi</th>
+                        <th>Eksperimen</th>
+                        <th>Versi</th>
+                        <th>CV RMSE</th>
+                        <th>Test RMSE</th>
+                        <th>MAE</th>
+                        <th>R² Score</th>
+                        <th>Hyperparameter</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in comparison %}
+                    <tr>
+
+                        <td>
+                            <div class="model-name">
+                                {{ item.model_label }}
+                            </div>
+                        </td>
+
+                        <td>
+                            <a class="experiment-link"
+                               href="{% url 'experiment_detail' item.experiment.pk %}">
+                                {{ item.experiment.name }}
+                            </a>
+
+                            <span class="dataset-name">
+                                {{ item.experiment.dataset.name }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="version-badge">
+                                v{{ item.version.version }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="metric-value">
+                                {{ item.metrics.cv_rmse|default:"-"|floatformat:6 }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="metric-value metric-primary">
+                                {{ item.metrics.rmse|default:"-"|floatformat:6 }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="metric-value">
+                                {{ item.metrics.mae|default:"-"|floatformat:6 }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="metric-value">
+                                {{ item.metrics.r2|default:"-"|floatformat:6 }}
+                            </span>
+                        </td>
+
+                        <td>
+                            <div class="parameter-list">
+                                {% for key, value in item.parameters.items %}
+                                <div class="parameter-item">
+                                    <span class="parameter-key">{{ key }}</span>
+                                    <span class="parameter-value">{{ value }}</span>
+                                </div>
+                                {% empty %}
+                                <span class="dataset-name">Tidak tersedia</span>
+                                {% endfor %}
+                            </div>
+                        </td>
+
+                        <td>
+                            <div class="action-list">
+
+                                <a class="action-btn action-btn-light"
+                                   href="{% url 'model_test' item.version.pk %}">
+                                    Testing
+                                </a>
+
+                                <a class="action-btn action-btn-light"
+                                   href="{% url 'model_download' item.version.pk %}">
+                                    Download
+                                </a>
+
+                                <a class="action-btn action-btn-primary"
+                                   href="{% url 'model_api_management' item.version.pk %}">
+                                    API
+                                </a>
+
+                            </div>
+                        </td>
+
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="9" class="empty-state">
+                            <strong>Belum ada model yang dapat dibandingkan.</strong>
+                            <br>
+                            Jalankan eksperimen dan training terlebih dahulu.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- CHART DATA -->
+{{ chart_data|json_script:"comparison-chart-data" }}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const node = document.getElementById("comparison-chart-data");
+
+    if (!node || typeof Chart === "undefined") {
+        return;
+    }
+
+    const data = JSON.parse(node.textContent);
+
+    function createComparisonChart(elementId, label, values) {
+
+        const canvas = document.getElementById(elementId);
+
+        if (!canvas || !data.labels || data.labels.length === 0) {
+            return;
+        }
+
+        new Chart(canvas, {
+            type: "bar",
+
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    label: label,
+                    data: values || [],
+                    borderWidth: 0,
+                    borderRadius: 5,
+                    maxBarThickness: 42
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return label + ": " + context.parsed.y;
+                            }
+                        }
+                    }
+                },
+
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: "#edf0f4"
+                        },
+                        ticks: {
+                            color: "#94a3b8"
+                        }
+                    },
+
+                    x: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            color: "#64748b",
+                            maxRotation: 35,
+                            minRotation: 0,
+                            autoSkip: false
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    createComparisonChart("rmseChart", "RMSE", data.rmse);
+    createComparisonChart("maeChart", "MAE", data.mae);
+    createComparisonChart("r2Chart", "R²", data.r2);
+
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,1 @@
+{% extends "base.html" %}{% block content %}<div class="card"><h1>Training Job #{{ job.pk }}</h1><p>Status: {{ job.get_status_display }}</p><p>Progress: {{ job.progress }}%</p><p>{{ job.message }}</p>{% if job.error %}<pre>{{ job.error }}</pre>{% endif %}<a class="btn secondary" href="/datasets/experiments/{{ job.experiment_id }}/">Kembali ke eksperimen</a></div>{% endblock %}

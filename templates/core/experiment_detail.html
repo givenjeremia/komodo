@@ -1,0 +1,354 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h1>{{ experiment.name }}</h1>
+  <p>
+    Dataset: {{ experiment.dataset.name }} · Model: {{ experiment.get_model_type_display }}
+  </p>
+  <p>
+    Target: {{ experiment.target_column }} · Fitur: {{ experiment.feature_columns|join:", " }}
+  </p>
+  <p>
+    Optimizer: <b>Komodo Mlipir Algorithm</b> · Populasi {{ experiment.population_size }} · Iterasi {{ experiment.iterations }}
+  </p>
+  <h3>Konfigurasi Eksperimen</h3>
+  <div style="overflow-x:auto">
+    <table>
+      <tbody>
+        <tr><th>Random State</th><td>{{ experiment.random_state }}</td><th>Train/Test Split</th><td>{{ experiment.test_size|floatformat:2 }}</td></tr>
+        <tr><th>Cross-Validation</th><td>{{ experiment.cv_folds }}-Fold K-Fold</td><th>Scoring CV</th><td>Neg. Root Mean Squared Error</td></tr>
+        <tr><th>Ukuran Populasi KMA</th><td>{{ experiment.population_size }}</td><th>Iterasi KMA</th><td>{{ experiment.iterations }}</td></tr>
+        <tr><th>Fitness KMA</th><td>Mean CV RMSE (minimasi)</td><th>Seed KMA</th><td>{{ experiment.random_state }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">Konfigurasi ini menjadi default eksperimen baru. Setiap Run juga menyimpan snapshot konfigurasi aktual agar riwayat tetap akurat meskipun konfigurasi eksperimen diubah kemudian.</p>
+  <form method="post" action="/datasets/experiments/{{ experiment.pk }}/queue/">
+    {% csrf_token %}<button class="btn">Masukkan ke antrean training</button>
+  </form>
+  <p class="muted">
+    Pasikan Worker Sudah Berjalan
+  </p>
+</div>
+
+{% if run_details %}
+<div class="card">
+  <h2>Riwayat Experiment Run (tersimpan di database)</h2>
+  <p class="muted">Setiap kali job dijalankan, sistem membuat run baru. Baseline, seluruh kandidat KMA, riwayat iterasi, prediksi testing, dan hasil optimized disimpan permanen di database.</p>
+  {% for item in run_details %}
+  {% with r=item.run %}
+  <div class="card" style="margin-top:16px">
+    <h3>Run #{{ r.run_number }} · {{ r.get_status_display }}</h3>
+    <p class="muted">Mulai {{ r.started_at }} · Selesai {{ r.finished_at|default:"-" }} · Status {{ r.get_status_display }}</p>
+
+    <h4>Parameter dan Metodologi Run #{{ r.run_number }}</h4>
+    <div style="overflow-x:auto">
+      <table>
+        <tbody>
+          <tr><th>Random State</th><td>{{ r.random_state }}</td><th>Train/Test</th><td>{{ r.split_metadata.test_size|default:experiment.test_size|floatformat:2 }}</td></tr>
+          <tr><th>Data Training</th><td>{{ r.split_metadata.train_rows|default:"-" }} baris</td><th>Data Testing</th><td>{{ r.split_metadata.test_rows|default:"-" }} baris</td></tr>
+          <tr><th>Cross-Validation</th><td>{{ r.split_metadata.cv_folds|default:experiment.cv_folds }}-Fold {{ r.split_metadata.cv_strategy|default:"KFold" }}</td><th>CV Shuffle</th><td>{{ r.split_metadata.cv_shuffle|yesno:"Ya,Tidak,-" }}</td></tr>
+          <tr><th>CV Random State</th><td>{{ r.split_metadata.cv_random_state|default:r.random_state }}</td><th>Scoring</th><td>{{ r.split_metadata.cv_scoring|default:"neg_root_mean_squared_error" }}</td></tr>
+          <tr><th>Populasi KMA</th><td>{{ r.split_metadata.kma.population_size|default:experiment.population_size }}</td><th>Iterasi KMA</th><td>{{ r.split_metadata.kma.iterations|default:experiment.iterations }}</td></tr>
+          <tr><th>Dimensi Pencarian</th><td>{{ r.split_metadata.kma.dimensions|default:"-" }}</td><th>Fitness</th><td>{{ r.split_metadata.fitness_metric|default:"Mean CV RMSE" }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    {% if r.split_metadata.kma.search_bounds %}
+      <p><b>Search bounds (per dimensi):</b> <code>{{ r.split_metadata.kma.search_bounds }}</code></p>
+    {% endif %}
+    <details style="margin:10px 0">
+      <summary><b>Detail metodologi evaluasi</b></summary>
+      <p>Baseline dan model hasil optimasi dievaluasi menggunakan pembagian data training/testing yang sama. KMA mencari hiperparameter dengan objective berupa rata-rata RMSE dari {{ r.split_metadata.cv_folds|default:experiment.cv_folds }} fold cross-validation pada data training. Data testing tidak digunakan sebagai fitness KMA.</p>
+      <p>Random state {{ r.random_state }} digunakan untuk pembagian train/test, pengacakan fold K-Fold, dan inisialisasi generator acak KMA pada implementasi ini.</p>
+    </details>
+
+    {% if r.status == "completed" %}
+    <h4>Baseline vs Optimized</h4>
+    <table>
+      <thead><tr><th>Metrik</th><th>Baseline</th><th>Optimized</th><th>Perubahan</th></tr></thead>
+      <tbody>
+        <tr><td>RMSE</td><td>{{ r.baseline_metrics.rmse|floatformat:6 }}</td><td>{{ r.optimized_metrics.rmse|floatformat:6 }}</td><td>{{ r.comparison.rmse_improvement_percent|floatformat:2 }}%</td></tr>
+        <tr><td>MAE</td><td>{{ r.baseline_metrics.mae|floatformat:6 }}</td><td>{{ r.optimized_metrics.mae|floatformat:6 }}</td><td>{{ r.comparison.mae_improvement_percent|floatformat:2 }}%</td></tr>
+        <tr><td>R²</td><td>{{ r.baseline_metrics.r2|floatformat:6 }}</td><td>{{ r.optimized_metrics.r2|floatformat:6 }}</td><td>{{ r.comparison.r2_difference|floatformat:6 }}</td></tr>
+      </tbody>
+    </table>
+    <div style="margin:12px 0">
+      <b>Best parameter:</b>
+      {% for key, value in r.optimized_parameters.items %}
+        <span class="badge">{{ key }} = {{ value }}</span>
+      {% empty %}Tidak ada parameter optimasi{% endfor %}
+    </div>
+    <p>Best CV RMSE: <b>{{ r.best_fitness|floatformat:6 }}</b> · Kandidat tersimpan: <b>{{ item.candidate_count }}</b> · Baris prediksi tersimpan: <b>{{ item.prediction_count }}</b> · Durasi optimasi: {{ r.optimization_seconds|floatformat:2 }} detik</p>
+    {% if item.best_cv_candidate.cv_scores %}
+      <h4>Cross-Validation pada Kandidat Terbaik</h4>
+      <table>
+        <thead><tr><th>Fold</th><th>RMSE</th></tr></thead>
+        <tbody>{% for score in item.best_cv_candidate.cv_scores %}<tr><td>Fold {{ forloop.counter }}</td><td>{{ score|floatformat:6 }}</td></tr>{% endfor %}</tbody>
+        <tfoot><tr><th>Mean CV RMSE</th><th>{{ item.best_cv_candidate.fitness|floatformat:6 }}</th></tr></tfoot>
+      </table>
+    {% endif %}
+    <canvas id="metrics-{{ r.pk }}" height="90"></canvas>
+    <h4>Fitness setiap iterasi</h4>
+    <canvas id="fitness-{{ r.pk }}" height="100"></canvas>
+    <h4>20 kandidat terbaik yang dievaluasi</h4>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Iterasi</th><th>Fase</th><th>Parameter</th><th>Fitness Mean CV RMSE</th><th>Skor per Fold</th><th>Best so far</th></tr></thead>
+        <tbody>
+        {% for c in item.best_candidates %}
+          <tr><td>{{ c.iteration }}</td><td>{{ c.phase }}</td><td><code>{{ c.parameters }}</code></td><td>{{ c.fitness|floatformat:6 }}</td><td><code>{{ c.cv_scores }}</code></td><td>{{ c.is_best_so_far|yesno:"Ya,Tidak" }}</td></tr>
+        {% empty %}<tr><td colspan="6">Belum ada kandidat.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <h4>Snapshot Populasi KMA per Iterasi</h4>
+    <p class="muted">Setiap snapshot berisi populasi yang dipertahankan KMA setelah evaluasi iterasi, termasuk parameter hasil decoding dan fitness masing-masing individu.</p>
+    {% for it in item.iteration_rows %}
+      <details style="margin:8px 0">
+        <summary>Iterasi {{ it.iteration }} · Best {{ it.best_fitness|floatformat:6 }} · Mean {{ it.mean_fitness|floatformat:6 }} · Worst {{ it.worst_fitness|floatformat:6 }} · {{ it.population_snapshot|length }} individu</summary>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>Individu</th><th>Parameter</th><th>Fitness CV RMSE</th><th>Vektor</th></tr></thead>
+          <tbody>{% for member in it.population_snapshot %}<tr><td>{{ forloop.counter }}</td><td><code>{{ member.parameters }}</code></td><td>{{ member.fitness|floatformat:6 }}</td><td><code>{{ member.vector }}</code></td></tr>{% endfor %}</tbody>
+        </table></div>
+      </details>
+    {% endfor %}
+    {% else %}
+      <p class="text-danger">Run belum selesai atau gagal: {{ r.error }}</p>
+      <p>Kandidat yang sempat tercatat: {{ item.candidate_count }}</p>
+    {% endif %}
+  </div>
+  {% endwith %}
+  {% endfor %}
+</div>
+{% endif %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(() => {
+  if (!window.Chart) return;
+  {% for item in run_details %}
+    {% with r=item.run %}
+    {% if r.status == "completed" %}
+      new Chart(document.getElementById("metrics-{{ r.pk }}"), {
+        type: "bar",
+        data: {
+          labels: ["RMSE", "MAE", "R²"],
+          datasets: [
+            {label: "Baseline", data: [{{ r.baseline_metrics.rmse|default:0 }}, {{ r.baseline_metrics.mae|default:0 }}, {{ r.baseline_metrics.r2|default:0 }}]},
+            {label: "Optimized", data: [{{ r.optimized_metrics.rmse|default:0 }}, {{ r.optimized_metrics.mae|default:0 }}, {{ r.optimized_metrics.r2|default:0 }}]}
+          ]
+        },
+        options: {responsive: true}
+      });
+      new Chart(document.getElementById("fitness-{{ r.pk }}"), {
+        type: "line",
+        data: {
+          labels: [{% for it in item.iteration_rows %}"{{ it.iteration }}"{% if not forloop.last %},{% endif %}{% endfor %}],
+          datasets: [
+            {label: "Best fitness", data: [{% for it in item.iteration_rows %}{{ it.best_fitness }}{% if not forloop.last %},{% endif %}{% endfor %}], tension: 0.2},
+            {label: "Mean fitness", data: [{% for it in item.iteration_rows %}{{ it.mean_fitness }}{% if not forloop.last %},{% endif %}{% endfor %}], tension: 0.2}
+          ]
+        }, options: {responsive: true}
+      });
+    {% endif %}
+    {% endwith %}
+  {% endfor %}
+})();
+</script>
+
+{% if convergence_history %}
+<div class="card">
+  <h3>Grafik Konvergensi Komodo Mlipir</h3>
+  <p class="muted">Perubahan best fitness (CV RMSE) pada setiap iterasi. Nilai yang lebih rendah menunjukkan fitness yang lebih baik.</p>
+  <canvas id="convergenceChart" height="100"></canvas>
+  {{ convergence_history|json_script:"convergence-history-data" }}
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(() => {
+  const node = document.getElementById("convergence-history-data");
+  if (!node || !window.Chart) return;
+  const history = JSON.parse(node.textContent);
+  const canvas = document.getElementById("convergenceChart");
+  new Chart(canvas, {
+    type: "line",
+    data: {
+      labels: history.map(row => "Iterasi " + row.iteration),
+      datasets: [{
+        label: "Best CV RMSE",
+        data: history.map(row => row.best_fitness),
+        tension: 0.25,
+        fill: false
+      }, {
+        label: "Mean Fitness",
+        data: history.map(row => row.mean_fitness),
+        tension: 0.25,
+        fill: false
+      }]
+    },
+    options: { responsive: true, scales: { y: { beginAtZero: false } } }
+  });
+})();
+</script>
+{% endif %}
+
+<div class="card">
+  <h3>Training jobs</h3>
+  <table>
+    <tr>
+      <th>ID</th>
+      <th>Status</th>
+      <th>Progress</th>
+      <th>Pesan</th>
+    </tr>
+    {% for j in jobs %}
+    <tr>
+      <td><a href="/datasets/jobs/{{ j.pk }}/">#{{ j.pk }}</a></td>
+      <td>{{ j.get_status_display }}</td>
+      <td>{{ j.progress }}%</td>
+      <td>{{ j.message }}</td>
+    </tr>
+    {% empty %}
+    <tr>
+      <td colspan="4">Belum ada training.</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+
+<div class="card card-flush">
+  <div class="card-header">
+      <div class="card-title">
+          <h3 class="fw-bold">Model Versions</h3>
+      </div>
+  </div>
+
+  <div class="card-body pt-0">
+      <div class="table-responsive">
+          <table class="table align-middle table-row-dashed fs-6 gy-5">
+              <thead>
+                  <tr class="text-muted fw-bold fs-7 text-uppercase">
+                      <th>Versi</th>
+                      <th>Model Evaluation</th>
+                      <th>Model Hyperparameters</th>
+                      <th>Model Target</th>
+                      <th>Model Features</th>
+                      <th>Testing</th>
+                  </tr>
+              </thead>
+
+              <tbody class="fw-semibold text-gray-700">
+                  {% for v in versions %}
+                  {% with m=v.metrics %}
+                  <tr>
+                      <!-- Version -->
+                      <td>
+                          <span class="badge badge-light-primary fs-6">
+                              v{{ v.version }}
+                          </span>
+                      </td>
+
+                      <!-- Model Evaluation -->
+                      <td>
+                          <div class="mb-3">
+                              <div class="text-muted fs-8">R² Score</div>
+                              <div class="fw-bold text-success">
+                                  {{ m.r2|floatformat:4 }}
+                              </div>
+                          </div>
+
+                          <div class="mb-3">
+                              <div class="text-muted fs-8">RMSE Test</div>
+                              <div class="fw-bold">
+                                  {{ m.rmse|floatformat:4 }}
+                              </div>
+                          </div>
+
+                          <div class="mb-3">
+                              <div class="text-muted fs-8">MAE</div>
+                              <div class="fw-bold">
+                                  {{ m.mae|floatformat:4 }}
+                              </div>
+                          </div>
+
+                          <div class="mb-3">
+                              <div class="text-muted fs-8">Fitness RMSE</div>
+                              <div class="fw-bold text-primary">
+                                  {{ m.fitness_value|floatformat:4 }}
+                              </div>
+                          </div>
+
+                          <div class="mb-3">
+                              <div class="text-muted fs-8">CV RMSE</div>
+                              <div>{{ m.cv_rmse|floatformat:4 }}</div>
+                          </div>
+
+                          <div>
+                              <div class="text-muted fs-8">Training Time</div>
+                              <div>{{ m.training_seconds|floatformat:2 }} sec</div>
+                          </div>
+                      </td>
+
+                      <!-- Model Hyperparameters -->
+                      <td>
+                          {% for key, value in v.best_parameters.items %}
+                          <div class="mb-3">
+                              <div class="text-muted fs-8">{{ key }}</div>
+                              <span class="badge badge-light-primary fs-6">
+                                  {{ value }}
+                              </span>
+                          </div>
+                          {% empty %}
+                          <span class="text-muted fs-8">Unavailable</span>
+                          {% endfor %}
+                      </td>
+
+                      <!-- Model Target -->
+                      <td>
+                          <span class="badge badge-light-success">
+                              {{ m.target }}
+                          </span>
+                      </td>
+
+                      <!-- Model Features -->
+                      <td>
+                          <div class="d-flex flex-column gap-2">
+                              {% for feature in m.features %}
+                              <span class="badge badge-light text-gray-700 text-start">
+                                  {{ forloop.counter }}. {{ feature }}
+                              </span>
+                              {% endfor %}
+                          </div>
+                      </td>
+
+                      <!-- Testing -->
+                      <td>
+                          {% if v.status == "ready" %}
+                          <a href="/datasets/models/{{ v.pk }}/test/"
+                             class="btn btn-sm btn-light-primary">
+                              Testing Model
+                          </a>
+                          {% else %}
+                          <span class="badge badge-light-warning">
+                              {{ v.status|title }}
+                          </span>
+                          {% endif %}
+                      </td>
+                  </tr>
+                  {% endwith %}
+                  {% empty %}
+                  <tr>
+                      <td colspan="6" class="text-center py-10 text-muted">
+                          Belum ada model tersimpan.
+                      </td>
+                  </tr>
+                  {% endfor %}
+              </tbody>
+          </table>
+      </div>
+  </div>
+</div>
+
+
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h1>Buat Eksperimen Regresi</h1>
+  <p class="muted">Optimizer menggunakan Algoritma Komodo Mlipir (KMA) dengan fitness RMSE dari cross-validation.</p>
+
+  <div class="card" style="margin:16px 0;padding:16px;">
+    <h3>Lima metode regresi dan ruang pencarian hiperparameter</h3>
+    <ul>
+      <li><strong>Linear Regression:</strong> fit_intercept = True / False</li>
+      <li><strong>Polynomial Regression:</strong> degree = integer 1–5</li>
+      <li><strong>Ridge Regression:</strong> alpha = float 0.001–10.0</li>
+      <li><strong>SVR:</strong> C = float 0.1–100; kernel = linear / rbf; epsilon = float 0.1–1.0</li>
+      <li><strong>Random Forest Regression:</strong> n_estimators = integer 10–200; max_depth = integer 1–50</li>
+    </ul>
+    <small>Rentang ini mengikuti spesifikasi penelitian dan akan diproses otomatis oleh KMA.</small>
+  </div>
+
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="btn">Simpan Eksperimen</button>
+  </form>
+</div>
+
+<script>
+(function(){
+ const dataset=document.getElementById('id_dataset');
+ const features=document.getElementById('id_feature_columns');
+ if(!dataset || !features) return;
+ async function loadColumns(){
+   if(!dataset.value) return;
+   try {
+     const response=await fetch('/api/datasets/'+dataset.value+'/columns/');
+     if(!response.ok) throw new Error('Gagal mengambil kolom dataset');
+     const data=await response.json();
+     const selected=new Set(Array.from(features.selectedOptions).map(o=>o.value));
+     features.innerHTML='';
+     data.columns.forEach(function(col){
+       const option=document.createElement('option'); option.value=col; option.textContent=col;
+       if(selected.has(col)) option.selected=true;
+       features.appendChild(option);
+     });
+     const target=document.getElementById('id_target_column');
+     if(target && !target.value && data.columns.length) target.value=data.columns[data.columns.length-1];
+   } catch(error){ console.error(error); }
+ }
+ dataset.addEventListener('change', loadColumns);
+ if(dataset.value && features.options.length===0) loadColumns();
+})();
+</script>
+{% endblock %}

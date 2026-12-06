@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Model Registry</h1>
+<div class="card">
+<table>
+<tr><th>Model</th><th>Versi</th><th>Metrics</th><th>Status</th><th>Action</th></tr>
+{% for v in versions %}
+<tr>
+<td>{{ v.experiment.name }}<br><small>{{ v.experiment.get_model_type_display }}</small></td>
+<td>v{{ v.version }}</td>
+<td>{{ v.metrics }}</td>
+<td>{{ v.get_status_display }}</td>
+<td><div class="actions">
+<a class="btn secondary" href="/datasets/models/{{ v.pk }}/test/">Testing</a>
+{% if v.status == "ready" %}
+<a class="btn secondary" href="/datasets/models/{{ v.pk }}/download/">Download Model</a>
+<a class="btn" href="/datasets/models/{{ v.pk }}/api/">API Management</a>
+{% endif %}
+</div></td>
+</tr>
+{% empty %}<tr><td colspan="5">Belum ada model.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

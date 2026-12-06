@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block content %}
+<div class="card">
+  <h1>Testing {{ version.experiment.name }} v{{ version.version }}</h1>
+  <p>Masukkan JSON sesuai fitur: {{ version.metrics.features|join:", " }}</p>
+  <form method="post">
+    {% csrf_token %}<label>Input JSON</label
+    ><textarea name="input_json" rows="8">
+{"records": [{"feature1": 10, "feature2": 20}]}</textarea
+    ><button class="btn">Predict</button>
+  </form>
+  {% if error %}
+  <div class="alert">{{ error }}</div>
+  {% endif %}{% if result %}
+  <h3>Hasil prediksi</h3>
+  <pre>{{ result }}</pre>
+  {% endif %}
+</div>
+{% endblock %}
