@@ -14,8 +14,9 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy to VPS
+    name: Deploy Komodo Mlipir
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       # ==========================================
@@ -42,11 +43,11 @@ jobs:
           chmod 600 ~/.ssh/known_hosts
 
       # ==========================================
-      # 3. TEST CONNECTION
+      # 3. TEST VPS CONNECTION
       # ==========================================
       - name: Test VPS Connection
         run: |
-          ssh -p "${{ secrets.VPS_PORT || '22' }}" \
+          ssh -T -p "${{ secrets.VPS_PORT || '22' }}" \
             -o BatchMode=yes \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
             "whoami && docker --version && docker compose version"
@@ -67,84 +68,141 @@ jobs:
             --exclude='.venv/' \
             --exclude='venv/' \
             --exclude='node_modules/' \
-            -e "ssh -p ${{ secrets.VPS_PORT || '22' }}" \
+            -e "ssh -T -p ${{ secrets.VPS_PORT || '22' }}" \
             ./ ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/var/www/komodo/
 
       # ==========================================
       # 5. DEPLOY APPLICATION
       # ==========================================
       - name: Build and Deploy
+        id: deploy
         run: |
-          ssh -p "${{ secrets.VPS_PORT || '22' }}" \
+          ssh -T -p "${{ secrets.VPS_PORT || '22' }}" \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} << 'EOF'
 
-            set -Eeuo pipefail
+          set -Eeuo pipefail
 
-            cd /var/www/komodo
+          cd /var/www/komodo
 
-            echo "=================================="
-            echo "DEPLOYMENT STARTED"
-            echo "=================================="
+          trap 'echo "DEPLOYMENT FAILED at line $LINENO"; docker compose ps -a || true; docker compose logs --tail=100 || true' ERR
 
-            # Check environment
-            echo "=== SERVER INFORMATION ==="
-            whoami
-            pwd
-            docker --version
-            docker compose version
+          echo "======================================"
+          echo "STARTING KOMODO MLIPIR DEPLOYMENT"
+          echo "======================================"
 
-            # Check compose file
-            echo "=== COMPOSE CONFIGURATION ==="
-            docker compose config --services
+          # --------------------------------------
+          # SERVER INFORMATION
+          # --------------------------------------
+          echo ""
+          echo "=== 1. SERVER INFORMATION ==="
 
-            # Build images
-            echo "=== BUILD DOCKER IMAGES ==="
-            docker compose build
+          whoami
+          pwd
+          docker --version
+          docker compose version
 
-            # Django system check
-            echo "=== DJANGO CHECK ==="
-            docker compose run --rm web python manage.py check
+          # --------------------------------------
+          # COMPOSE CONFIGURATION
+          # --------------------------------------
+          echo ""
+          echo "=== 2. COMPOSE CONFIGURATION ==="
 
-            # Database migrations
-            echo "=== DATABASE MIGRATIONS ==="
-            docker compose run --rm web python manage.py migrate --noinput
+          docker compose config --services
 
-            # Collect static files
-            echo "=== COLLECT STATIC ==="
-            docker compose run --rm web python manage.py collectstatic --noinput
+          # --------------------------------------
+          # BUILD
+          # --------------------------------------
+          echo ""
+          echo "=== 3. BUILD DOCKER IMAGES ==="
 
-            # Start application
-            echo "=== START CONTAINERS ==="
-            docker compose up -d --remove-orphans
+          docker compose build
 
-            # Verify containers
-            echo "=== CONTAINER STATUS ==="
-            docker compose ps -a
+          # --------------------------------------
+          # DJANGO CHECK
+          # --------------------------------------
+          echo ""
+          echo "=== 4. DJANGO SYSTEM CHECK ==="
 
-            # Verify expected services are running
-            echo "=== VERIFY WEB ==="
-            docker compose ps --status running --services | grep -qx web
+          docker compose run --rm web python manage.py check
 
-            echo "=== VERIFY WORKER ==="
-            docker compose ps --status running --services | grep -qx worker
+          # --------------------------------------
+          # DATABASE MIGRATION
+          # --------------------------------------
+          echo ""
+          echo "=== 5. DATABASE MIGRATIONS ==="
 
-            # Display logs
-            echo "=== APPLICATION LOGS ==="
-            docker compose logs --tail=50
+          docker compose run --rm web python manage.py migrate --noinput
 
-            echo "=================================="
-            echo "DEPLOYMENT SUCCESSFUL"
-            echo "=================================="
+          # --------------------------------------
+          # COLLECT STATIC
+          # --------------------------------------
+          echo ""
+          echo "=== 6. COLLECT STATIC FILES ==="
+
+          docker compose run --rm web python manage.py collectstatic --noinput
+
+          # --------------------------------------
+          # START CONTAINERS
+          # --------------------------------------
+          echo ""
+          echo "=== 7. START WEB AND WORKER ==="
+
+          docker compose up -d --build --remove-orphans
+
+          # --------------------------------------
+          # WAIT FOR CONTAINERS
+          # --------------------------------------
+          echo ""
+          echo "=== 8. VERIFY CONTAINERS ==="
+
+          sleep 5
+
+          docker compose ps -a
+
+          # Verify web
+          if ! docker compose ps --status running --services | grep -qx web; then
+              echo "ERROR: WEB CONTAINER IS NOT RUNNING"
+              exit 1
+          fi
+
+          echo "WEB CONTAINER RUNNING"
+
+          # Verify worker
+          if ! docker compose ps --status running --services | grep -qx worker; then
+              echo "ERROR: WORKER CONTAINER IS NOT RUNNING"
+              exit 1
+          fi
+
+          echo "WORKER CONTAINER RUNNING"
+
+          # --------------------------------------
+          # APPLICATION LOGS
+          # --------------------------------------
+          echo ""
+          echo "=== 9. APPLICATION LOGS ==="
+
+          docker compose logs --tail=50
+
+          # --------------------------------------
+          # FINAL STATUS
+          # --------------------------------------
+          echo ""
+          echo "======================================"
+          echo "KOMODO MLIPIR DEPLOYMENT SUCCESSFUL"
+          echo "======================================"
 
           EOF
 
       # ==========================================
       # 6. FINAL RESULT
       # ==========================================
-      - name: Deployment Completed
+      - name: Deployment Successful
         if: success()
-        run: echo "Komodo Mlipir successfully deployed!"
+        run: |
+          echo "Komodo Mlipir deployment completed successfully."
 
       - name: Deployment Failed
         if: failure()
-        run: echo "Deployment failed. Check logs above."
+        run: |
+          echo "Komodo Mlipir deployment failed."
+          exit 1
