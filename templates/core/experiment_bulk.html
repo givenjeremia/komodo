@@ -95,7 +95,7 @@
 <div class="card">
   <div class="card-header border-0 pt-5 d-flex flex-wrap align-items-center justify-content-between gap-3">
     <div><h2 class="card-title fw-bold mb-1">Pratinjau Training</h2><div class="text-gray-600 fs-7">{{ combination_count }} kombinasi · Dataset: {{ selected_dataset_obj.name }} · Target: {{ selected_target }} · Fitur: {{ selected_features|join:", " }}</div><div class="text-gray-600 fs-7 mt-1">Test size {{ test_size }} · {{ cv_folds }}-Fold K-Fold · Random state {{ random_state }}</div></div>
-    {% if can_create %}<button class="btn btn-success" type="submit" form="bulk-experiment-form" name="action" value="create" onclick="return confirm('Buat {{ combination_count }} eksperimen dan masukkan semua job ke antrean training?');">Buat & Antrekan Training</button>{% endif %}
+    {% if can_create %}<button class="btn btn-success" id="bulk-create-button" type="submit" form="bulk-experiment-form" name="action" value="create" onclick="return confirm('Buat batch {{ combination_count }} eksperimen dan masukkan seluruh job ke antrean training?');">Buat & Antrekan Training</button>{% endif %}
   </div>
   <div class="card-body pt-0">
     <div class="alert alert-warning mb-5">Setiap baris menjalankan satu konfigurasi. Perkiraan fit mencakup evaluasi KMA × jumlah fold, belum termasuk baseline dan pengujian akhir.{% if preview_truncated %} Tabel ini menampilkan 100 kombinasi pertama; saat dikonfirmasi, semua {{ combination_count }} kombinasi diproses.{% endif %}</div>
@@ -149,5 +149,12 @@
   targetSelect.addEventListener("change", updateFeatures);
   populateColumns();
 })();
+</script>
+<script>
+document.getElementById("bulk-experiment-form").addEventListener("submit", function (event) {
+  if (event.submitter && event.submitter.value === "create") {
+    event.submitter.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menyiapkan batch…';
+  }
+});
 </script>
 {% endblock %}

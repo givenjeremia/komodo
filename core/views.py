@@ -9,13 +9,14 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.http import JsonResponse, FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.text import slugify
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from itertools import islice, product
 import logging
 from .forms import DatasetForm, ExperimentForm
-from .models import Dataset, DatasetTag, MLExperiment, TrainingJob, ModelVersion, PredictionRun, ModelAPIToken, PredictionResult
+from .models import BulkExperimentBatch, Dataset, DatasetTag, ExperimentDeletionBatch, MLExperiment, TrainingJob, ModelVersion, PredictionRun, ModelAPIToken, PredictionResult
 from .services.dataset_service import read_dataset
 
 logger = logging.getLogger(__name__)
@@ -70,6 +71,9 @@ def dataset_detail(request, pk):
 
 @login_required
 def experiment_list(request):
+    if "draw" in request.GET:
+        return _experiment_list_datatable_response(request)
+
     selected_model = request.GET.get("model", "")
     selected_status = request.GET.get("status", "")
     valid_models = {value for value, _label in MLExperiment.MODEL_CHOICES}
@@ -116,6 +120,83 @@ def experiment_list(request):
     })
 
 
+def _experiment_list_datatable_response(request):
+    try:
+        draw = max(0, int(request.GET.get("draw", 0)))
+        start = max(0, int(request.GET.get("start", 0)))
+        length = int(request.GET.get("length", 10))
+    except (TypeError, ValueError):
+        draw, start, length = 0, 0, 10
+    length = 10 if length < 1 else min(length, 100)
+
+    queryset = MLExperiment.objects.select_related("dataset").annotate(
+        job_count=Count("jobs", distinct=True),
+        version_count=Count("versions", distinct=True),
+    )
+    total_count = MLExperiment.objects.count()
+
+    model = request.GET.get("model", "")
+    status = request.GET.get("status", "")
+    valid_models = {value for value, _label in MLExperiment.MODEL_CHOICES}
+    valid_statuses = {value for value, _label in MLExperiment.STATUS_CHOICES}
+    if model in valid_models:
+        queryset = queryset.filter(model_type=model)
+    if status in valid_statuses:
+        queryset = queryset.filter(status=status)
+
+    search = request.GET.get("search[value]", "").strip()
+    if search:
+        search_filter = Q(name__icontains=search) | Q(dataset__name__icontains=search) | Q(status__icontains=search)
+        model_matches = [key for key, label in MLExperiment.MODEL_CHOICES if search.lower() in label.lower()]
+        status_matches = [key for key, label in MLExperiment.STATUS_CHOICES if search.lower() in label.lower()]
+        if model_matches:
+            search_filter |= Q(model_type__in=model_matches)
+        if status_matches:
+            search_filter |= Q(status__in=status_matches)
+        if search.isdigit():
+            search_filter |= Q(pk=int(search))
+        queryset = queryset.filter(search_filter)
+
+    filtered_count = queryset.count()
+    order_columns = {
+        "0": "name",
+        "1": "dataset__name",
+        "2": "model_type",
+        "3": "status",
+        "4": "job_count",
+        "5": "version_count",
+        "6": "created_at",
+    }
+    order_index = request.GET.get("order[0][column]", "6")
+    order_field = order_columns.get(order_index, "created_at")
+    if request.GET.get("order[0][dir]") == "desc":
+        order_field = f"-{order_field}"
+    queryset = queryset.order_by(order_field, "-pk")
+
+    rows = []
+    for experiment in queryset[start:start + length]:
+        rows.append({
+            "id": experiment.pk,
+            "name": experiment.name,
+            "dataset": experiment.dataset.name,
+            "model": experiment.get_model_type_display(),
+            "status": experiment.status,
+            "status_label": experiment.get_status_display(),
+            "jobs": experiment.job_count,
+            "versions": experiment.version_count,
+            "created_at": experiment.created_at.isoformat(),
+            "detail_url": reverse("experiment_detail", args=[experiment.pk]),
+            "delete_url": reverse("experiment_delete", args=[experiment.pk]),
+        })
+
+    return JsonResponse({
+        "draw": draw,
+        "recordsTotal": total_count,
+        "recordsFiltered": filtered_count,
+        "data": rows,
+    })
+
+
 @login_required
 @require_POST
 def experiment_delete(request, pk):
@@ -123,19 +204,6 @@ def experiment_delete(request, pk):
     name = experiment.name
     _delete_experiment_queryset(MLExperiment.objects.filter(pk=pk))
     messages.success(request, f"Eksperimen ‘{name}’ beserta job dan hasil terkait berhasil dihapus.")
-    return redirect("experiment_list")
-
-
-@login_required
-@require_POST
-def experiment_delete_all(request):
-    queryset = MLExperiment.objects.all()
-    count = queryset.count()
-    if count:
-        _delete_experiment_queryset(queryset)
-        messages.success(request, f"Semua eksperimen ({count}) beserta job dan hasil terkait berhasil dihapus.")
-    else:
-        messages.info(request, "Tidak ada eksperimen untuk dihapus.")
     return redirect("experiment_list")
 
 
@@ -162,6 +230,9 @@ def _delete_experiment_queryset(queryset):
 @login_required
 def experiment_create(request):
     if request.method == "POST":
+        if ExperimentDeletionBatch.objects.filter(status__in=["pending", "running"]).exists():
+            messages.warning(request, "Pembuatan eksperimen sementara ditutup karena penghapusan semua eksperimen sedang berjalan.")
+            return redirect("experiment_list")
         form = ExperimentForm(request.POST)
         if form.is_valid():
             exp = form.save(commit=False)
@@ -197,6 +268,7 @@ def experiment_bulk(request):
     cv_folds = request.POST.get("cv_folds", "3") if request.method == "POST" else "3"
     random_state = request.POST.get("random_state", "42") if request.method == "POST" else "42"
     selected_dataset_obj = None
+    deletion_active = ExperimentDeletionBatch.objects.filter(status__in=["pending", "running"]).exists()
     if selected_dataset:
         try:
             selected_dataset_obj = Dataset.objects.filter(pk=int(selected_dataset)).first()
@@ -204,6 +276,8 @@ def experiment_bulk(request):
             pass
 
     if request.method == "POST":
+        if deletion_active and request.POST.get("action") == "create":
+            errors.append("Bulk eksperimen tidak dapat dimulai saat penghapusan semua eksperimen sedang berjalan.")
         dataset = selected_dataset_obj
         if not dataset:
             errors.append("Pilih dataset yang valid.")
@@ -299,44 +373,19 @@ def experiment_bulk(request):
 
         if request.POST.get("action") == "create" and preview and not errors:
             with transaction.atomic():
-                combinations = product(
-                    selected_models,
-                    range(5, max_population_value + 1),
-                    range(1, max_iterations_value + 1),
-                )
-                while True:
-                    batch = list(islice(combinations, 500))
-                    if not batch:
-                        break
-                    experiments_batch = [
-                        MLExperiment(
-                            name=f"Bulk {dataset.name[:70]} | {model_labels[model_type][:45]} | Pop {population} | Iter {iterations}",
-                            dataset=dataset,
-                            model_type=model_type,
-                            target_column=selected_target,
-                            feature_columns=selected_features,
-                            population_size=population,
-                            iterations=iterations,
-                            test_size=test_size_value,
-                            cv_folds=cv_folds_value,
-                            random_state=random_state_value,
-                            created_by=request.user,
-                            status="queued",
-                        )
-                        for model_type, population, iterations in batch
-                    ]
-                    MLExperiment.objects.bulk_create(experiments_batch, batch_size=500)
-                    TrainingJob.objects.bulk_create([
-                        TrainingJob(
-                            experiment=experiment,
-                            status="pending",
-                            message="Menunggu worker training (bulk experiment)",
-                        )
-                        for experiment in experiments_batch
-                    ], batch_size=500)
-            request.session.pop("bulk_experiment_preview", None)
-            messages.success(request, f"{combination_count} eksperimen bulk dibuat dan job training masuk antrean.")
-            return redirect("experiment_list")
+                if ExperimentDeletionBatch.objects.select_for_update().filter(status__in=["pending", "running"]).exists():
+                    errors.append("Penghapusan semua eksperimen baru saja dimulai. Coba lagi setelah selesai.")
+                else:
+                    batch = BulkExperimentBatch.objects.create(
+                        dataset=dataset,
+                        config=criteria,
+                        total_combinations=combination_count,
+                        created_by=request.user,
+                    )
+            if not errors:
+                request.session.pop("bulk_experiment_preview", None)
+                messages.info(request, f"Bulk batch #{batch.pk} masuk antrean pembuatan {combination_count} eksperimen.")
+                return redirect("experiment_bulk_status", batch_id=batch.pk)
 
         if request.POST.get("action") == "create" and not errors:
             errors.append("Buat pratinjau kombinasi terlebih dahulu sebelum memulai training.")
@@ -359,7 +408,75 @@ def experiment_bulk(request):
         "test_size": test_size,
         "cv_folds": cv_folds,
         "random_state": random_state,
-        "can_create": bool(preview) and not errors,
+        "can_create": bool(preview) and not errors and not deletion_active,
+    })
+
+
+@login_required
+def experiment_bulk_status(request, batch_id):
+    batch = get_object_or_404(BulkExperimentBatch, pk=batch_id, created_by=request.user)
+    progress_percent = int(batch.created_count * 100 / batch.total_combinations) if batch.total_combinations else 100
+    training_counts = batch.training_jobs.aggregate(
+        total=Count("pk"),
+        pending=Count("pk", filter=Q(status="pending")),
+        running=Count("pk", filter=Q(status="running")),
+        completed=Count("pk", filter=Q(status="completed")),
+        failed=Count("pk", filter=Q(status="failed")),
+    )
+    training_finished = training_counts["completed"] + training_counts["failed"]
+    training_progress = int(training_finished * 100 / training_counts["total"]) if training_counts["total"] else 0
+    return render(request, "core/experiment_bulk_status.html", {
+        "batch": batch,
+        "progress_percent": progress_percent,
+        "training_counts": training_counts,
+        "training_progress": training_progress,
+    })
+
+
+@login_required
+@require_POST
+def experiment_delete_all(request):
+    active_batch = ExperimentDeletionBatch.objects.filter(
+        status__in=["pending", "running"], created_by=request.user
+    ).first()
+    if active_batch:
+        return redirect("experiment_delete_status", batch_id=active_batch.pk)
+
+    with transaction.atomic():
+        now = timezone.now()
+        BulkExperimentBatch.objects.filter(status__in=["pending", "running"]).update(
+            status="cancelled",
+            error="Dibatalkan karena penghapusan semua eksperimen.",
+            finished_at=now,
+        )
+        TrainingJob.objects.filter(status="pending").update(
+            status="failed",
+            message="Dibatalkan karena penghapusan semua eksperimen.",
+            error="Job dibatalkan sebelum training dimulai.",
+            finished_at=now,
+        )
+        total = MLExperiment.objects.count()
+        if total:
+            batch = ExperimentDeletionBatch.objects.create(
+                total_experiments=total,
+                created_by=request.user,
+            )
+
+    if not total:
+        messages.info(request, "Tidak ada eksperimen untuk dihapus.")
+        return redirect("experiment_list")
+    return redirect("experiment_delete_status", batch_id=batch.pk)
+
+
+@login_required
+def experiment_delete_status(request, batch_id):
+    batch = get_object_or_404(ExperimentDeletionBatch, pk=batch_id, created_by=request.user)
+    progress_percent = int(batch.deleted_count * 100 / batch.total_experiments) if batch.total_experiments else 100
+    running_jobs = TrainingJob.objects.filter(status="running").count()
+    return render(request, "core/experiment_delete_status.html", {
+        "batch": batch,
+        "progress_percent": min(progress_percent, 100),
+        "running_jobs": running_jobs,
     })
 
 @login_required
@@ -395,6 +512,9 @@ def experiment_detail(request, pk):
 def experiment_queue(request, pk):
     exp = get_object_or_404(MLExperiment, pk=pk)
     if request.method == "POST":
+        if ExperimentDeletionBatch.objects.filter(status__in=["pending", "running"]).exists():
+            messages.warning(request, "Training baru tidak dapat dimulai saat penghapusan semua eksperimen sedang berjalan.")
+            return redirect("experiment_detail", pk=pk)
         with transaction.atomic():
             locked_exp = MLExperiment.objects.select_for_update().get(pk=exp.pk)
             active_job = locked_exp.jobs.filter(status__in=["pending", "running"]).first()

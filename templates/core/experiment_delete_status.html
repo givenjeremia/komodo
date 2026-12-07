@@ -1,0 +1,35 @@
+{% extends 'core/layouts/base.html' %}
+{% block title %}Progres Hapus Eksperimen #{{ batch.pk }} | Komodo ML Platform{% endblock %}
+{% block styles %}{% if batch.status == 'pending' or batch.status == 'running' %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-4 mb-6">
+  <div>
+    <h1 class="mb-2">Hapus Semua Eksperimen</h1>
+    <p class="text-gray-600 mb-0">Penghapusan diproses bertahap di background agar daftar besar tidak membebani request web.</p>
+  </div>
+  <a class="btn btn-light-primary" href="{% url 'experiment_list' %}">Kembali ke Daftar Eksperimen</a>
+</div>
+
+<div class="card">
+  <div class="card-header border-0 pt-5"><h2 class="card-title fw-bold">Progres Penghapusan #{{ batch.pk }}</h2></div>
+  <div class="card-body pt-0">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+      <span class="badge {% if batch.status == 'completed' %}badge-light-success{% elif batch.status == 'failed' %}badge-light-danger{% elif batch.status == 'running' %}badge-light-primary{% else %}badge-light-warning{% endif %} fs-6">{{ batch.get_status_display }}</span>
+      <span class="fw-bold text-gray-800">{{ batch.deleted_count }} dari {{ batch.total_experiments }} eksperimen</span>
+    </div>
+    <div class="progress mb-4" style="height:12px"><div class="progress-bar {% if batch.status == 'failed' %}bg-danger{% elif batch.status == 'completed' %}bg-success{% endif %}" role="progressbar" style="width:{{ progress_percent }}%" aria-valuenow="{{ progress_percent }}" aria-valuemin="0" aria-valuemax="100"></div></div>
+    <div class="d-flex justify-content-between text-gray-600 fs-7"><span>{{ progress_percent }}% selesai</span><span>Dimulai {{ batch.created_at|date:"d M Y H:i:s" }}</span></div>
+
+    {% if batch.status == 'pending' %}
+      <div class="alert alert-warning mt-6 mb-0">Penghapusan menunggu worker. Halaman ini diperbarui otomatis; pastikan service training worker aktif.</div>
+    {% elif batch.status == 'running' %}
+      {% if running_jobs %}<div class="alert alert-info mt-6 mb-0">{{ running_jobs }} job training yang sedang berjalan ditunggu sampai selesai. Job yang belum dimulai sudah dibatalkan.</div>{% else %}<div class="text-gray-600 mt-5">Worker sedang menghapus eksperimen dalam kelompok kecil.</div>{% endif %}
+    {% elif batch.status == 'completed' %}
+      <div class="alert alert-success mt-6 mb-0">Semua eksperimen, job, hasil, dan file model terkait sudah dihapus. Dataset tetap tersimpan.</div>
+      <a class="btn btn-primary mt-5" href="{% url 'experiment_list' %}">Lihat Daftar Eksperimen</a>
+    {% elif batch.status == 'failed' %}
+      <div class="alert alert-danger mt-6 mb-0">Proses berhenti setelah {{ batch.deleted_count }} eksperimen. {{ batch.error }}</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

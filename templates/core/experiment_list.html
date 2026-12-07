@@ -17,7 +17,7 @@
 
 <div class="card mb-6">
   <div class="card-body py-5">
-    <form method="get" action="{% url 'experiment_list' %}" class="row g-4 align-items-end">
+    <form id="experiment-filter-form" method="get" action="{% url 'experiment_list' %}" class="row g-4 align-items-end">
       <div class="col-md-5">
         <label class="form-label fw-semibold" for="filter-model">Model</label>
         <select class="form-select form-select-solid" id="filter-model" name="model">
@@ -34,7 +34,7 @@
       </div>
       <div class="col-md-2 d-flex gap-2">
         <button class="btn btn-primary flex-grow-1" type="submit">Filter</button>
-        <a class="btn btn-light" href="{% url 'experiment_list' %}">Reset</a>
+        <a id="experiment-filter-reset" class="btn btn-light" href="{% url 'experiment_list' %}">Reset</a>
       </div>
     </form>
   </div>
@@ -49,25 +49,89 @@
     </form>
   </div>
   <div class="card-body pt-0 table-responsive">
-    <table class="table align-middle table-row-dashed fs-6 gy-4">
+    <table id="experiments-table" class="table align-middle table-row-dashed fs-6 gy-4" data-ajax-url="{% url 'experiment_list' %}" data-csrf="{{ csrf_token }}">
       <thead><tr class="text-gray-500 fw-bold fs-7 text-uppercase"><th>Nama</th><th>Dataset</th><th>Model</th><th>Status</th><th>Training</th><th>Versi</th><th>Dibuat</th><th>Aksi</th></tr></thead>
-      <tbody>
-        {% for e in experiments %}
-        <tr>
-          <td><a class="fw-bold text-gray-800" href="{% url 'experiment_detail' e.pk %}">{{ e.name }}</a><div class="text-gray-500 fs-7">#{{ e.pk }}</div></td>
-          <td>{{ e.dataset.name }}</td><td>{{ e.get_model_type_display }}</td>
-          <td><span class="badge badge-light-primary">{{ e.get_status_display }}</span></td>
-          <td>{{ e.jobs.count }}</td><td>{{ e.versions.count }}</td><td>{{ e.created_at|date:"d M Y H:i" }}</td>
-          <td><div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-sm btn-light-primary" href="{% url 'experiment_detail' e.pk %}">Detail</a>
-            <form method="post" action="{% url 'experiment_delete' e.pk %}" onsubmit="return confirm('Hapus eksperimen {{ e.name|escapejs }} beserta job, run, dan versi model terkait?');">
-              {% csrf_token %}<button class="btn btn-sm btn-light-danger" type="submit">Hapus</button>
-            </form>
-          </div></td>
-        </tr>
-        {% empty %}<tr><td colspan="8" class="text-center text-gray-500 py-10">{% if selected_model or selected_status %}Tidak ada eksperimen yang cocok dengan filter ini.{% else %}Belum ada eksperimen. Buat eksperimen untuk memulai.{% endif %}</td></tr>{% endfor %}
-      </tbody>
+      <tbody></tbody>
     </table>
   </div>
 </div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const table = document.getElementById("experiments-table");
+  if (!table || !window.jQuery || !jQuery.fn || !jQuery.fn.DataTable) return;
+
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  }[char]));
+  const statusBadge = {draft: "secondary", queued: "warning", running: "primary", completed: "success", failed: "danger"};
+  const dataTable = jQuery(table).DataTable({
+    processing: true,
+    serverSide: true,
+    deferRender: true,
+    autoWidth: false,
+    responsive: true,
+    pageLength: 10,
+    lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
+    order: [[6, "desc"]],
+    ajax: {
+      url: table.dataset.ajaxUrl,
+      type: "GET",
+      data: function (request) {
+        request.model = document.getElementById("filter-model").value;
+        request.status = document.getElementById("filter-status").value;
+      }
+    },
+    columns: [
+      {data: "name", render: (value, type, row) => type === "display" ? `<a class="fw-bold text-gray-800" href="${escapeHtml(row.detail_url)}">${escapeHtml(value)}</a><div class="text-gray-500 fs-7">#${row.id}</div>` : value},
+      {data: "dataset"},
+      {data: "model"},
+      {data: "status_label", render: (value, type, row) => type === "display" ? `<span class="badge badge-light-${statusBadge[row.status] || "secondary"}">${escapeHtml(value)}</span>` : value},
+      {data: "jobs"},
+      {data: "versions"},
+      {data: "created_at", render: (value, type) => type === "display" ? new Date(value).toLocaleString("id-ID", {dateStyle: "medium", timeStyle: "short"}) : value},
+      {data: null, orderable: false, searchable: false, render: (_value, type, row) => type === "display" ? `<div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-light-primary" href="${escapeHtml(row.detail_url)}">Detail</a><button class="btn btn-sm btn-light-danger js-delete-experiment" type="button" data-url="${escapeHtml(row.delete_url)}" data-name="${escapeHtml(row.name)}">Hapus</button></div>` : ""}
+    ],
+    language: {
+      processing: "Memuat data…",
+      search: "Cari:",
+      lengthMenu: "Tampilkan _MENU_ baris",
+      info: "Menampilkan _START_–_END_ dari _TOTAL_ eksperimen",
+      infoEmpty: "Tidak ada eksperimen",
+      infoFiltered: "(difilter dari _MAX_ eksperimen)",
+      zeroRecords: "Tidak ada eksperimen yang cocok",
+      emptyTable: "Belum ada eksperimen.",
+      paginate: {previous: "Sebelumnya", next: "Berikutnya"}
+    }
+  });
+
+  document.querySelector("#experiments-table").addEventListener("click", function (event) {
+    const button = event.target.closest(".js-delete-experiment");
+    if (!button) return;
+    if (!confirm(`Hapus eksperimen “${button.dataset.name}” beserta job, run, dan versi model terkait?`)) return;
+
+    const form = document.createElement("form");
+    form.method = "post";
+    form.action = button.dataset.url;
+    const token = document.createElement("input");
+    token.type = "hidden";
+    token.name = "csrfmiddlewaretoken";
+    token.value = table.dataset.csrf;
+    form.appendChild(token);
+    document.body.appendChild(form);
+    form.submit();
+  });
+
+  document.querySelector("#experiment-filter-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    const params = new URLSearchParams(new FormData(this));
+    window.history.replaceState({}, "", `${window.location.pathname}?${params.toString()}`);
+    dataTable.ajax.reload();
+  });
+
+  document.querySelector("#experiment-filter-reset").addEventListener("click", function (event) {
+    event.preventDefault();
+    window.location.href = this.href;
+  });
+});
+</script>
 {% endblock %}

@@ -70,6 +70,7 @@ class TrainingJob(models.Model):
         ("completed", "Completed"), ("failed", "Failed"),
     ]
     experiment = models.ForeignKey(MLExperiment, on_delete=models.CASCADE, related_name="jobs")
+    bulk_batch = models.ForeignKey("core.BulkExperimentBatch", on_delete=models.SET_NULL, null=True, blank=True, related_name="training_jobs")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
     progress = models.PositiveSmallIntegerField(default=0)
     message = models.TextField(blank=True)
@@ -81,6 +82,55 @@ class TrainingJob(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+
+
+class BulkExperimentBatch(models.Model):
+    STATUS_CHOICES = [
+        ("pending", "Menunggu worker"),
+        ("running", "Sedang membuat eksperimen"),
+        ("completed", "Selesai"),
+        ("failed", "Gagal"),
+        ("cancelled", "Dibatalkan"),
+    ]
+    dataset = models.ForeignKey(Dataset, on_delete=models.PROTECT, related_name="bulk_batches")
+    config = models.JSONField(default=dict)
+    total_combinations = models.PositiveIntegerField()
+    created_count = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+    error = models.TextField(blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Bulk batch #{self.pk} ({self.status})"
+
+
+class ExperimentDeletionBatch(models.Model):
+    STATUS_CHOICES = [
+        ("pending", "Menunggu worker"),
+        ("running", "Sedang menghapus"),
+        ("completed", "Selesai"),
+        ("failed", "Gagal"),
+    ]
+    total_experiments = models.PositiveIntegerField(default=0)
+    deleted_count = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+    error = models.TextField(blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Experiment deletion #{self.pk} ({self.status})"
 
 class ModelVersion(models.Model):
     STATUS_CHOICES = [("ready", "Ready"), ("archived", "Archived"), ("failed", "Failed")]

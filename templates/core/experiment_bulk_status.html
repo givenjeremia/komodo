@@ -1,0 +1,42 @@
+{% extends 'core/layouts/base.html' %}
+{% block title %}Progres Bulk #{{ batch.pk }} | Komodo ML Platform{% endblock %}
+{% block styles %}{% if batch.status == 'pending' or batch.status == 'running' or training_counts.pending or training_counts.running %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-4 mb-6">
+  <div><h1 class="mb-2">Proses Bulk Eksperimen #{{ batch.pk }}</h1><p class="text-gray-600 mb-0">Pembuatan eksperimen berjalan di background melalui worker.</p></div>
+  <a class="btn btn-light-primary" href="{% url 'experiment_bulk' %}">Kembali ke Bulk Eksperimen</a>
+</div>
+
+<div class="card mb-6">
+  <div class="card-header border-0 pt-5"><h2 class="card-title fw-bold">Progres Pembuatan</h2></div>
+  <div class="card-body pt-0">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+      <span class="badge {% if batch.status == 'completed' %}badge-light-success{% elif batch.status == 'failed' %}badge-light-danger{% elif batch.status == 'running' %}badge-light-primary{% else %}badge-light-warning{% endif %} fs-6">{{ batch.get_status_display }}</span>
+      <span class="fw-bold text-gray-800">{{ batch.created_count }} dari {{ batch.total_combinations }} eksperimen</span>
+    </div>
+    <div class="progress mb-4" style="height:12px"><div class="progress-bar {% if batch.status == 'failed' %}bg-danger{% elif batch.status == 'completed' %}bg-success{% endif %}" role="progressbar" style="width:{{ progress_percent }}%" aria-valuenow="{{ progress_percent }}" aria-valuemin="0" aria-valuemax="100"></div></div>
+    <div class="d-flex justify-content-between text-gray-600 fs-7"><span>{{ progress_percent }}% selesai</span><span>Dibuat {{ batch.created_at|date:"d M Y H:i:s" }}</span></div>
+    {% if batch.status == 'pending' %}<div class="alert alert-warning mt-6 mb-0">Batch menunggu worker. Halaman ini diperbarui otomatis; pastikan service training worker aktif.</div>{% elif batch.status == 'running' %}<div class="text-gray-600 mt-5">Worker sedang membuat eksperimen dan job training per 500 kombinasi.</div>{% elif batch.status == 'completed' %}<div class="alert alert-success mt-6 mb-0">Semua eksperimen berhasil dibuat dan seluruh job training sudah masuk antrean.</div><a class="btn btn-primary mt-5" href="{% url 'experiment_list' %}">Lihat Daftar Eksperimen</a>{% elif batch.status == 'failed' %}<div class="alert alert-danger mt-6 mb-0">Proses berhenti setelah {{ batch.created_count }} eksperimen. {{ batch.error }}</div>{% endif %}
+  </div>
+</div>
+
+<div class="card mb-6">
+  <div class="card-header border-0 pt-5"><h2 class="card-title fw-bold">Progres Training</h2></div>
+  <div class="card-body pt-0">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+      <span class="text-gray-600">{{ training_counts.completed }} selesai dari {{ training_counts.total }} job</span>
+      <span class="fw-bold text-gray-800">{{ training_progress }}%</span>
+    </div>
+    <div class="progress mb-5" style="height:10px"><div class="progress-bar bg-success" role="progressbar" style="width:{{ training_progress }}%" aria-valuenow="{{ training_progress }}" aria-valuemin="0" aria-valuemax="100"></div></div>
+    <div class="row row-cols-2 row-cols-md-4 g-4">
+      <div class="col"><div class="p-4 bg-light rounded"><div class="text-gray-500 fs-7">Menunggu</div><div class="fs-3 fw-bold">{{ training_counts.pending }}</div></div></div>
+      <div class="col"><div class="p-4 bg-light rounded"><div class="text-gray-500 fs-7">Berjalan</div><div class="fs-3 fw-bold">{{ training_counts.running }}</div></div></div>
+      <div class="col"><div class="p-4 bg-light rounded"><div class="text-gray-500 fs-7">Selesai</div><div class="fs-3 fw-bold text-success">{{ training_counts.completed }}</div></div></div>
+      <div class="col"><div class="p-4 bg-light rounded"><div class="text-gray-500 fs-7">Gagal</div><div class="fs-3 fw-bold text-danger">{{ training_counts.failed }}</div></div></div>
+    </div>
+    {% if batch.status == 'pending' or batch.status == 'running' %}<div class="text-gray-600 fs-7 mt-5">Job ditambahkan ke antrean seiring pembuatan eksperimen berlangsung.</div>{% elif training_counts.pending or training_counts.running %}<div class="text-gray-600 fs-7 mt-5">Training worker sedang memproses antrean. Halaman ini diperbarui otomatis.</div>{% elif training_counts.total and not training_counts.pending and not training_counts.running %}<div class="alert {% if training_counts.failed %}alert-warning{% else %}alert-success{% endif %} mt-5 mb-0">Semua job training sudah selesai diproses.</div>{% endif %}
+  </div>
+</div>
+
+<div class="card"><div class="card-body d-flex flex-wrap gap-8"><div><div class="text-gray-500 fw-semibold">Dataset</div><div class="fw-bold">{{ batch.dataset.name }}</div></div><div><div class="text-gray-500 fw-semibold">Metode dipilih</div><div class="fw-bold">{{ batch.config.models|length }}</div></div><div><div class="text-gray-500 fw-semibold">Fold K-Fold</div><div class="fw-bold">{{ batch.config.cv_folds }}</div></div><div><div class="text-gray-500 fw-semibold">Random state</div><div class="fw-bold">{{ batch.config.random_state }}</div></div></div></div>
+{% endblock %}
