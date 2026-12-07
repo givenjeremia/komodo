@@ -11,9 +11,14 @@ from django.http import JsonResponse, FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.text import slugify
 from django.utils import timezone
+from django.views.decorators.http import require_POST
+from itertools import islice, product
+import logging
 from .forms import DatasetForm, ExperimentForm
 from .models import Dataset, DatasetTag, MLExperiment, TrainingJob, ModelVersion, PredictionRun, ModelAPIToken, PredictionResult
 from .services.dataset_service import read_dataset
+
+logger = logging.getLogger(__name__)
 
 @login_required
 def dashboard(request):
@@ -65,11 +70,25 @@ def dataset_detail(request, pk):
 
 @login_required
 def experiment_list(request):
-    experiments = (
+    selected_model = request.GET.get("model", "")
+    selected_status = request.GET.get("status", "")
+    valid_models = {value for value, _label in MLExperiment.MODEL_CHOICES}
+    valid_statuses = {value for value, _label in MLExperiment.STATUS_CHOICES}
+
+    experiment_query = (
         MLExperiment.objects.select_related("dataset")
         .prefetch_related("jobs", "versions")
         .order_by("-created_at")
     )
+    if selected_model not in valid_models:
+        selected_model = ""
+    if selected_status not in valid_statuses:
+        selected_status = ""
+    if selected_model:
+        experiment_query = experiment_query.filter(model_type=selected_model)
+    if selected_status:
+        experiment_query = experiment_query.filter(status=selected_status)
+    experiments = experiment_query
     counts = MLExperiment.objects.aggregate(
         total=Count("pk"),
         draft=Count("pk", filter=Q(status="draft")),
@@ -90,7 +109,55 @@ def experiment_list(request):
     return render(request, "core/experiment_list.html", {
         "experiments": experiments,
         "status_stats": status_stats,
+        "model_choices": MLExperiment.MODEL_CHOICES,
+        "status_choices": MLExperiment.STATUS_CHOICES,
+        "selected_model": selected_model,
+        "selected_status": selected_status,
     })
+
+
+@login_required
+@require_POST
+def experiment_delete(request, pk):
+    experiment = get_object_or_404(MLExperiment, pk=pk)
+    name = experiment.name
+    _delete_experiment_queryset(MLExperiment.objects.filter(pk=pk))
+    messages.success(request, f"Eksperimen ‘{name}’ beserta job dan hasil terkait berhasil dihapus.")
+    return redirect("experiment_list")
+
+
+@login_required
+@require_POST
+def experiment_delete_all(request):
+    queryset = MLExperiment.objects.all()
+    count = queryset.count()
+    if count:
+        _delete_experiment_queryset(queryset)
+        messages.success(request, f"Semua eksperimen ({count}) beserta job dan hasil terkait berhasil dihapus.")
+    else:
+        messages.info(request, "Tidak ada eksperimen untuk dihapus.")
+    return redirect("experiment_list")
+
+
+def _delete_experiment_queryset(queryset):
+    artifact_storage = ModelVersion._meta.get_field("artifact").storage
+    with transaction.atomic():
+        artifact_names = list(
+            ModelVersion.objects.filter(experiment__in=queryset)
+            .exclude(artifact="")
+            .values_list("artifact", flat=True)
+        )
+        PredictionRun.objects.filter(model_version__experiment__in=queryset).delete()
+        queryset.delete()
+
+        def remove_artifacts():
+            for name in artifact_names:
+                try:
+                    artifact_storage.delete(name)
+                except Exception:
+                    logger.exception("Could not remove model artifact %s", name)
+
+        transaction.on_commit(remove_artifacts)
 
 @login_required
 def experiment_create(request):
@@ -119,6 +186,7 @@ def experiment_bulk(request):
     dataset_columns = {str(dataset.pk): dataset.column_names for dataset in datasets}
     errors = []
     preview = []
+    combination_count = 0
     selected_dataset = request.POST.get("dataset", "") if request.method == "POST" else ""
     selected_models = request.POST.getlist("model_types") if request.method == "POST" else []
     selected_target = request.POST.get("target_column", "") if request.method == "POST" else ""
@@ -193,7 +261,6 @@ def experiment_bulk(request):
             random_state_value = None
             errors.append("Random state harus berupa bilangan bulat dari 0 sampai 2147483647.")
 
-        combination_count = 0
         criteria = {
             "dataset": str(selected_dataset),
             "models": selected_models,
@@ -209,9 +276,7 @@ def experiment_bulk(request):
             population_values = range(5, max_population_value + 1)
             iteration_values = range(1, max_iterations_value + 1)
             combination_count = len(selected_models) * len(population_values) * len(iteration_values)
-            if combination_count > 250:
-                errors.append(f"Pratinjau ini berisi {combination_count} kombinasi. Batas sekali proses adalah 250 eksperimen; kurangi metode atau maksimum populasi/iterasi.")
-            elif dataset and not errors:
+            if dataset and not errors:
                 preview = [
                     {
                         "model_type": model_type,
@@ -220,9 +285,9 @@ def experiment_bulk(request):
                         "iterations": iterations,
                         "estimated_cv_fits": population * (iterations + 1) * cv_folds_value,
                     }
-                    for model_type in selected_models
-                    for population in population_values
-                    for iterations in iteration_values
+                    for model_type, population, iterations in islice(
+                        product(selected_models, population_values, iteration_values), 100
+                    )
                 ]
 
         if request.POST.get("action") == "preview" and preview and not errors:
@@ -234,28 +299,43 @@ def experiment_bulk(request):
 
         if request.POST.get("action") == "create" and preview and not errors:
             with transaction.atomic():
-                for item in preview:
-                    experiment = MLExperiment.objects.create(
-                        name=f"Bulk {dataset.name[:70]} | {item['model_label'][:45]} | Pop {item['population']} | Iter {item['iterations']}",
-                        dataset=dataset,
-                        model_type=item["model_type"],
-                        target_column=selected_target,
-                        feature_columns=selected_features,
-                        population_size=item["population"],
-                        iterations=item["iterations"],
-                        test_size=test_size_value,
-                        cv_folds=cv_folds_value,
-                        random_state=random_state_value,
-                        created_by=request.user,
-                        status="queued",
-                    )
-                    TrainingJob.objects.create(
-                        experiment=experiment,
-                        status="pending",
-                        message="Menunggu worker training (bulk experiment)",
-                    )
+                combinations = product(
+                    selected_models,
+                    range(5, max_population_value + 1),
+                    range(1, max_iterations_value + 1),
+                )
+                while True:
+                    batch = list(islice(combinations, 500))
+                    if not batch:
+                        break
+                    experiments_batch = [
+                        MLExperiment(
+                            name=f"Bulk {dataset.name[:70]} | {model_labels[model_type][:45]} | Pop {population} | Iter {iterations}",
+                            dataset=dataset,
+                            model_type=model_type,
+                            target_column=selected_target,
+                            feature_columns=selected_features,
+                            population_size=population,
+                            iterations=iterations,
+                            test_size=test_size_value,
+                            cv_folds=cv_folds_value,
+                            random_state=random_state_value,
+                            created_by=request.user,
+                            status="queued",
+                        )
+                        for model_type, population, iterations in batch
+                    ]
+                    MLExperiment.objects.bulk_create(experiments_batch, batch_size=500)
+                    TrainingJob.objects.bulk_create([
+                        TrainingJob(
+                            experiment=experiment,
+                            status="pending",
+                            message="Menunggu worker training (bulk experiment)",
+                        )
+                        for experiment in experiments_batch
+                    ], batch_size=500)
             request.session.pop("bulk_experiment_preview", None)
-            messages.success(request, f"{len(preview)} eksperimen bulk dibuat dan job training masuk antrean.")
+            messages.success(request, f"{combination_count} eksperimen bulk dibuat dan job training masuk antrean.")
             return redirect("experiment_list")
 
         if request.POST.get("action") == "create" and not errors:
@@ -267,7 +347,8 @@ def experiment_bulk(request):
         "model_choices": model_choices,
         "errors": errors,
         "preview": preview,
-        "combination_count": len(preview),
+        "combination_count": combination_count,
+        "preview_truncated": combination_count > len(preview),
         "selected_dataset": selected_dataset,
         "selected_dataset_obj": selected_dataset_obj,
         "selected_models": selected_models,

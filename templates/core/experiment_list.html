@@ -1,16 +1,73 @@
 {% extends 'core/layouts/base.html' %}
 {% block title %}Daftar Eksperimen | Komodo ML Platform{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-4 mb-6"><div><h1 class="mb-2">Daftar Eksperimen</h1><p class="text-gray-600 mb-0">Pantau konfigurasi, status training, dan versi model.</p></div><div class="d-flex flex-wrap gap-3"><a class="btn btn-light-primary" href="{% url 'experiment_bulk' %}">Bulk Eksperimen</a><a class="btn btn-primary" href="{% url 'experiment_create' %}">Buat Eksperimen</a></div></div>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-4 mb-6">
+  <div><h1 class="mb-2">Daftar Eksperimen</h1><p class="text-gray-600 mb-0">Pantau konfigurasi, status training, dan versi model.</p></div>
+  <div class="d-flex flex-wrap gap-3">
+    <a class="btn btn-light-primary" href="{% url 'experiment_bulk' %}">Bulk Eksperimen</a>
+    <a class="btn btn-primary" href="{% url 'experiment_create' %}">Buat Eksperimen</a>
+  </div>
+</div>
+
 <div class="row row-cols-2 row-cols-md-3 row-cols-xxl-4 g-5 mb-6">
   {% for stat in status_stats %}
   <div class="col"><div class="card h-100"><div class="card-body d-flex flex-column justify-content-between"><span class="text-gray-600 fw-semibold">{{ stat.label }}</span><span class="fs-2hx fw-bold text-{{ stat.color }} mt-3">{{ stat.value }}</span></div></div></div>
   {% endfor %}
 </div>
-<div class="card"><div class="card-header border-0 pt-5"><h2 class="card-title fw-bold">Riwayat Eksperimen</h2></div>
-<div class="card-body pt-0 table-responsive"><table class="table align-middle table-row-dashed fs-6 gy-4">
-<thead><tr class="text-gray-500 fw-bold fs-7 text-uppercase"><th>Nama</th><th>Dataset</th><th>Model</th><th>Status</th><th>Training</th><th>Versi</th><th>Dibuat</th><th>Aksi</th></tr></thead><tbody>
-{% for e in experiments %}<tr><td><a class="fw-bold text-gray-800" href="{% url 'experiment_detail' e.pk %}">{{ e.name }}</a><div class="text-gray-500 fs-7">#{{ e.pk }}</div></td><td>{{ e.dataset.name }}</td><td>{{ e.get_model_type_display }}</td><td><span class="badge badge-light-primary">{{ e.get_status_display }}</span></td><td>{{ e.jobs.count }}</td><td>{{ e.versions.count }}</td><td>{{ e.created_at|date:"d M Y H:i" }}</td><td><a class="btn btn-sm btn-light-primary" href="{% url 'experiment_detail' e.pk %}">Detail</a></td></tr>
-{% empty %}<tr><td colspan="8" class="text-center text-gray-500 py-10">Belum ada eksperimen. Buat eksperimen untuk memulai training.</td></tr>{% endfor %}
-</tbody></table></div></div>
+
+<div class="card mb-6">
+  <div class="card-body py-5">
+    <form method="get" action="{% url 'experiment_list' %}" class="row g-4 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label fw-semibold" for="filter-model">Model</label>
+        <select class="form-select form-select-solid" id="filter-model" name="model">
+          <option value="">Semua model</option>
+          {% for value, label in model_choices %}<option value="{{ value }}" {% if selected_model == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-5">
+        <label class="form-label fw-semibold" for="filter-status">Status</label>
+        <select class="form-select form-select-solid" id="filter-status" name="status">
+          <option value="">Semua status</option>
+          {% for value, label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button class="btn btn-primary flex-grow-1" type="submit">Filter</button>
+        <a class="btn btn-light" href="{% url 'experiment_list' %}">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header border-0 pt-5 d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <h2 class="card-title fw-bold">Riwayat Eksperimen</h2>
+    <form method="post" action="{% url 'experiment_delete_all' %}" onsubmit="return confirm('Hapus semua eksperimen beserta job, run, dan versi model terkait? Dataset tidak dihapus. Tindakan ini tidak dapat dibatalkan.');">
+      {% csrf_token %}
+      <button class="btn btn-light-danger" type="submit">Hapus Semua Eksperimen</button>
+    </form>
+  </div>
+  <div class="card-body pt-0 table-responsive">
+    <table class="table align-middle table-row-dashed fs-6 gy-4">
+      <thead><tr class="text-gray-500 fw-bold fs-7 text-uppercase"><th>Nama</th><th>Dataset</th><th>Model</th><th>Status</th><th>Training</th><th>Versi</th><th>Dibuat</th><th>Aksi</th></tr></thead>
+      <tbody>
+        {% for e in experiments %}
+        <tr>
+          <td><a class="fw-bold text-gray-800" href="{% url 'experiment_detail' e.pk %}">{{ e.name }}</a><div class="text-gray-500 fs-7">#{{ e.pk }}</div></td>
+          <td>{{ e.dataset.name }}</td><td>{{ e.get_model_type_display }}</td>
+          <td><span class="badge badge-light-primary">{{ e.get_status_display }}</span></td>
+          <td>{{ e.jobs.count }}</td><td>{{ e.versions.count }}</td><td>{{ e.created_at|date:"d M Y H:i" }}</td>
+          <td><div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-sm btn-light-primary" href="{% url 'experiment_detail' e.pk %}">Detail</a>
+            <form method="post" action="{% url 'experiment_delete' e.pk %}" onsubmit="return confirm('Hapus eksperimen {{ e.name|escapejs }} beserta job, run, dan versi model terkait?');">
+              {% csrf_token %}<button class="btn btn-sm btn-light-danger" type="submit">Hapus</button>
+            </form>
+          </div></td>
+        </tr>
+        {% empty %}<tr><td colspan="8" class="text-center text-gray-500 py-10">{% if selected_model or selected_status %}Tidak ada eksperimen yang cocok dengan filter ini.{% else %}Belum ada eksperimen. Buat eksperimen untuk memulai.{% endif %}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}
