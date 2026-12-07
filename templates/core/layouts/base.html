@@ -188,6 +188,64 @@
     <script src="{% static 'assets/plugins/custom/datatables/datatables.bundle.js' %}"></script>
     <script src="{% static 'assets/plugins/custom/tinymce/tinymce.bundle.js' %}"></script>
     <script src="{% static 'assets/js/lightbox2/lightbox.min.js' %}"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        if (!window.jQuery || !jQuery.fn || !jQuery.fn.DataTable) return;
+
+        const dataTables = [];
+        document.querySelectorAll("#kt_app_content table:not([data-datatable='false'])").forEach(function (table) {
+          if (jQuery.fn.dataTable.isDataTable(table)) return;
+
+          const bodyRows = table.querySelectorAll("tbody tr");
+          const emptyCell = table.querySelector("tbody td[colspan]");
+          let emptyMessage = "Tidak ada data untuk ditampilkan.";
+          if (emptyCell && bodyRows.length === 1) {
+            emptyMessage = emptyCell.textContent.trim() || emptyMessage;
+            emptyCell.closest("tr").remove();
+          }
+
+          const instance = jQuery(table).DataTable({
+            autoWidth: false,
+            deferRender: true,
+            pageLength: 10,
+            lengthMenu: [[5, 10, 25, 50, 100], [5, 10, 25, 50, 100]],
+            order: [],
+            responsive: true,
+            language: {
+              search: "Cari:",
+              lengthMenu: "Tampilkan _MENU_ baris",
+              info: "Menampilkan _START_–_END_ dari _TOTAL_ baris",
+              infoEmpty: "Tidak ada data",
+              infoFiltered: "(difilter dari _MAX_ baris)",
+              zeroRecords: "Tidak ada hasil yang cocok",
+              emptyTable: emptyMessage,
+              paginate: { previous: "Sebelumnya", next: "Berikutnya" }
+            }
+          });
+          dataTables.push({ table: table, instance: instance });
+        });
+
+        function adjustVisibleTables() {
+          dataTables.forEach(function (entry) {
+            if (entry.table.getClientRects().length) {
+              entry.instance.columns.adjust();
+              if (entry.instance.responsive && entry.instance.responsive.recalc) {
+                entry.instance.responsive.recalc();
+              }
+            }
+          });
+        }
+
+        document.querySelectorAll("#kt_app_content .eval-tab").forEach(function (tab) {
+          tab.addEventListener("click", function () { window.setTimeout(adjustVisibleTables, 50); });
+        });
+        document.querySelectorAll("#kt_app_content details").forEach(function (details) {
+          details.addEventListener("toggle", function () {
+            if (details.open) window.setTimeout(adjustVisibleTables, 50);
+          });
+        });
+      });
+    </script>
     <script type="text/javascript">
         var CSRF_TOKEN = "{{ csrf_token }}";
     </script>

@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.files.base import ContentFile
 from django.db import transaction
+from django.db.models import Count, Q
 from django.http import JsonResponse, FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.text import slugify
@@ -69,7 +70,27 @@ def experiment_list(request):
         .prefetch_related("jobs", "versions")
         .order_by("-created_at")
     )
-    return render(request, "core/experiment_list.html", {"experiments": experiments})
+    counts = MLExperiment.objects.aggregate(
+        total=Count("pk"),
+        draft=Count("pk", filter=Q(status="draft")),
+        queued=Count("pk", filter=Q(status="queued")),
+        running=Count("pk", filter=Q(status="running")),
+        completed=Count("pk", filter=Q(status="completed")),
+        failed=Count("pk", filter=Q(status="failed")),
+    )
+    status_stats = [
+        {"label": "Total Eksperimen", "value": counts["total"], "color": "primary"},
+        {"label": "Draft", "value": counts["draft"], "color": "secondary"},
+        {"label": "Dalam Antrean", "value": counts["queued"], "color": "warning"},
+        {"label": "Berjalan", "value": counts["running"], "color": "info"},
+        {"label": "Selesai", "value": counts["completed"], "color": "success"},
+        {"label": "Gagal", "value": counts["failed"], "color": "danger"},
+        {"label": "Model Terlatih", "value": ModelVersion.objects.count(), "color": "primary"},
+    ]
+    return render(request, "core/experiment_list.html", {
+        "experiments": experiments,
+        "status_stats": status_stats,
+    })
 
 @login_required
 def experiment_create(request):
@@ -85,6 +106,180 @@ def experiment_create(request):
     else:
         form = ExperimentForm()
     return render(request, "core/experiment_form.html", {"form": form, "datasets": Dataset.objects.all()})
+
+
+@login_required
+def experiment_bulk(request):
+    """Preview and enqueue a cartesian set of method/KMA configurations."""
+    import json
+
+    model_choices = MLExperiment.MODEL_CHOICES
+    model_labels = dict(model_choices)
+    datasets = list(Dataset.objects.all())
+    dataset_columns = {str(dataset.pk): dataset.column_names for dataset in datasets}
+    errors = []
+    preview = []
+    selected_dataset = request.POST.get("dataset", "") if request.method == "POST" else ""
+    selected_models = request.POST.getlist("model_types") if request.method == "POST" else []
+    selected_target = request.POST.get("target_column", "") if request.method == "POST" else ""
+    selected_features = request.POST.getlist("feature_columns") if request.method == "POST" else []
+    max_population = request.POST.get("max_population", "10") if request.method == "POST" else "10"
+    max_iterations = request.POST.get("max_iterations", "5") if request.method == "POST" else "5"
+    test_size = request.POST.get("test_size", "0.2") if request.method == "POST" else "0.2"
+    cv_folds = request.POST.get("cv_folds", "3") if request.method == "POST" else "3"
+    random_state = request.POST.get("random_state", "42") if request.method == "POST" else "42"
+    selected_dataset_obj = None
+    if selected_dataset:
+        try:
+            selected_dataset_obj = Dataset.objects.filter(pk=int(selected_dataset)).first()
+        except (TypeError, ValueError):
+            pass
+
+    if request.method == "POST":
+        dataset = selected_dataset_obj
+        if not dataset:
+            errors.append("Pilih dataset yang valid.")
+
+        valid_model_types = {value for value, _label in model_choices}
+        selected_models = list(dict.fromkeys(value for value in selected_models if value in valid_model_types))
+        if not selected_models:
+            errors.append("Pilih minimal satu metode regresi.")
+
+        if dataset:
+            columns = set(dataset.column_names)
+            if selected_target not in columns:
+                errors.append("Pilih kolom target dari dataset.")
+            selected_features = list(dict.fromkeys(value for value in selected_features if value in columns and value != selected_target))
+            if not selected_features:
+                errors.append("Pilih minimal satu fitur yang berbeda dari kolom target.")
+
+        try:
+            max_population_value = int(max_population)
+            if not 5 <= max_population_value <= 100:
+                raise ValueError
+        except (TypeError, ValueError):
+            max_population_value = None
+            errors.append("Maksimum populasi harus antara 5 dan 100. KMA saat ini membutuhkan populasi minimal 5.")
+
+        try:
+            max_iterations_value = int(max_iterations)
+            if not 1 <= max_iterations_value <= 100:
+                raise ValueError
+        except (TypeError, ValueError):
+            max_iterations_value = None
+            errors.append("Maksimum iterasi harus antara 1 dan 100.")
+
+        try:
+            test_size_value = float(test_size)
+            if not 0.1 <= test_size_value <= 0.5:
+                raise ValueError
+        except (TypeError, ValueError):
+            test_size_value = None
+            errors.append("Test size harus antara 0,1 dan 0,5.")
+
+        try:
+            cv_folds_value = int(cv_folds)
+            if not 2 <= cv_folds_value <= 20:
+                raise ValueError
+        except (TypeError, ValueError):
+            cv_folds_value = None
+            errors.append("Jumlah fold cross-validation harus antara 2 dan 20.")
+
+        try:
+            random_state_value = int(random_state)
+            if not 0 <= random_state_value <= 2147483647:
+                raise ValueError
+        except (TypeError, ValueError):
+            random_state_value = None
+            errors.append("Random state harus berupa bilangan bulat dari 0 sampai 2147483647.")
+
+        combination_count = 0
+        criteria = {
+            "dataset": str(selected_dataset),
+            "models": selected_models,
+            "target": selected_target,
+            "features": selected_features,
+            "max_population": max_population_value,
+            "max_iterations": max_iterations_value,
+            "test_size": test_size_value,
+            "cv_folds": cv_folds_value,
+            "random_state": random_state_value,
+        }
+        if selected_models and max_population_value and max_iterations_value:
+            population_values = range(5, max_population_value + 1)
+            iteration_values = range(1, max_iterations_value + 1)
+            combination_count = len(selected_models) * len(population_values) * len(iteration_values)
+            if combination_count > 250:
+                errors.append(f"Pratinjau ini berisi {combination_count} kombinasi. Batas sekali proses adalah 250 eksperimen; kurangi metode atau maksimum populasi/iterasi.")
+            elif dataset and not errors:
+                preview = [
+                    {
+                        "model_type": model_type,
+                        "model_label": model_labels[model_type],
+                        "population": population,
+                        "iterations": iterations,
+                        "estimated_cv_fits": population * (iterations + 1) * cv_folds_value,
+                    }
+                    for model_type in selected_models
+                    for population in population_values
+                    for iterations in iteration_values
+                ]
+
+        if request.POST.get("action") == "preview" and preview and not errors:
+            request.session["bulk_experiment_preview"] = criteria
+
+        preview_confirmed = request.session.get("bulk_experiment_preview") == criteria
+        if request.POST.get("action") == "create" and not preview_confirmed:
+            errors.append("Konfigurasi berubah atau belum dipratinjau. Tinjau ulang kombinasi sebelum memulai training.")
+
+        if request.POST.get("action") == "create" and preview and not errors:
+            with transaction.atomic():
+                for item in preview:
+                    experiment = MLExperiment.objects.create(
+                        name=f"Bulk {dataset.name[:70]} | {item['model_label'][:45]} | Pop {item['population']} | Iter {item['iterations']}",
+                        dataset=dataset,
+                        model_type=item["model_type"],
+                        target_column=selected_target,
+                        feature_columns=selected_features,
+                        population_size=item["population"],
+                        iterations=item["iterations"],
+                        test_size=test_size_value,
+                        cv_folds=cv_folds_value,
+                        random_state=random_state_value,
+                        created_by=request.user,
+                        status="queued",
+                    )
+                    TrainingJob.objects.create(
+                        experiment=experiment,
+                        status="pending",
+                        message="Menunggu worker training (bulk experiment)",
+                    )
+            request.session.pop("bulk_experiment_preview", None)
+            messages.success(request, f"{len(preview)} eksperimen bulk dibuat dan job training masuk antrean.")
+            return redirect("experiment_list")
+
+        if request.POST.get("action") == "create" and not errors:
+            errors.append("Buat pratinjau kombinasi terlebih dahulu sebelum memulai training.")
+
+    return render(request, "core/experiment_bulk.html", {
+        "datasets": datasets,
+        "dataset_columns_json": dataset_columns,
+        "model_choices": model_choices,
+        "errors": errors,
+        "preview": preview,
+        "combination_count": len(preview),
+        "selected_dataset": selected_dataset,
+        "selected_dataset_obj": selected_dataset_obj,
+        "selected_models": selected_models,
+        "selected_target": selected_target,
+        "selected_features": selected_features,
+        "max_population": max_population,
+        "max_iterations": max_iterations,
+        "test_size": test_size,
+        "cv_folds": cv_folds,
+        "random_state": random_state,
+        "can_create": bool(preview) and not errors,
+    })
 
 @login_required
 def experiment_detail(request, pk):

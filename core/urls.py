@@ -6,6 +6,7 @@ urlpatterns = [
     path("create/", views.dataset_create, name="dataset_create"),
     path("<int:pk>/", views.dataset_detail, name="dataset_detail"),
     path("experiments/", views.experiment_list, name="experiment_list"),
+    path("experiments/bulk/", views.experiment_bulk, name="experiment_bulk"),
     path("experiments/comparison/", views.experiment_comparison, name="experiment_comparison"),
     path("experiments/evaluation/", views.experiment_evaluation, name="experiment_evaluation"),
     path("experiments/create/", views.experiment_create, name="experiment_create"),

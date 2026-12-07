@@ -20,6 +20,7 @@
   <h3>Konfigurasi Eksperimen</h3>
   <div style="overflow-x:auto">
     <table>
+      <thead><tr><th>Parameter</th><th>Nilai</th><th>Parameter</th><th>Nilai</th></tr></thead>
       <tbody>
         <tr><th>Random State</th><td>{{ experiment.random_state }}</td><th>Train/Test Split</th><td>{{ experiment.test_size|floatformat:2 }}</td></tr>
         <tr><th>Cross-Validation</th><td>{{ experiment.cv_folds }}-Fold K-Fold</td><th>Scoring CV</th><td>Neg. Root Mean Squared Error</td></tr>
@@ -51,6 +52,7 @@
     <h4>Parameter dan Metodologi Run #{{ r.run_number }}</h4>
     <div style="overflow-x:auto">
       <table>
+        <thead><tr><th>Parameter</th><th>Nilai</th><th>Parameter</th><th>Nilai</th></tr></thead>
         <tbody>
           <tr><th>Random State</th><td>{{ r.random_state }}</td><th>Train/Test</th><td>{{ r.split_metadata.test_size|default:experiment.test_size|floatformat:2 }}</td></tr>
           <tr><th>Data Training</th><td>{{ r.split_metadata.train_rows|default:"-" }} baris</td><th>Data Testing</th><td>{{ r.split_metadata.test_rows|default:"-" }} baris</td></tr>
@@ -202,12 +204,8 @@
 <div class="card">
   <h3>Training jobs</h3>
   <table>
-    <tr>
-      <th>ID</th>
-      <th>Status</th>
-      <th>Progress</th>
-      <th>Pesan</th>
-    </tr>
+    <thead><tr><th>ID</th><th>Status</th><th>Progress</th><th>Pesan</th></tr></thead>
+    <tbody>
     {% for j in jobs %}
     <tr>
       <td><a href="{% url 'job_detail' j.pk %}">#{{ j.pk }}</a></td>
@@ -215,11 +213,8 @@
       <td>{{ j.progress }}%</td>
       <td>{{ j.message }}</td>
     </tr>
-    {% empty %}
-    <tr>
-      <td colspan="4">Belum ada training.</td>
-    </tr>
     {% endfor %}
+    </tbody>
   </table>
 </div>
 
