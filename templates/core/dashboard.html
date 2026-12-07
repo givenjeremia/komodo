@@ -1,4 +1,37 @@
-{% extends "base.html" %}{% block content %}<h1>Dashboard</h1><p class="muted">Platform eksperimen regresi dengan optimasi Komodo Mlipir.</p><div class="grid">
-<div class="card"><small>Dataset</small><div class="metric">{{ datasets }}</div></div><div class="card"><small>Eksperimen</small><div class="metric">{{ experiments }}</div></div><div class="card"><small>Training Jobs</small><div class="metric">{{ jobs }}</div></div><div class="card"><small>Model Ready</small><div class="metric">{{ models }}</div></div></div>
-<div class="card"><div class="actions"><a class="btn" href="/datasets/create/">Upload Dataset</a><a class="btn secondary" href="/datasets/experiments/create/">Buat Eksperimen</a></div></div>
-<div class="card"><h3>Training terbaru</h3><table><tr><th>Job</th><th>Eksperimen</th><th>Status</th><th>Progress</th></tr>{% for j in recent_jobs %}<tr><td><a href="/datasets/jobs/{{ j.pk }}/">#{{ j.pk }}</a></td><td>{{ j.experiment.name }}</td><td>{{ j.get_status_display }}</td><td>{{ j.progress }}%</td></tr>{% empty %}<tr><td colspan="4">Belum ada job.</td></tr>{% endfor %}</table></div>{% endblock %}
+{% extends "core/layouts/base.html" %}
+
+{% block title %}Dashboard | Komodo ML Platform{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-4 mb-6">
+  <div>
+    <h1 class="mb-2">Dashboard</h1>
+    <p class="text-gray-600 mb-0">Platform eksperimen regresi dengan optimasi Komodo Mlipir.</p>
+  </div>
+  <div class="actions">
+    <a class="btn btn-light-primary" href="{% url 'dataset_create' %}">Upload Dataset</a>
+    <a class="btn btn-primary" href="{% url 'experiment_create' %}">Buat Eksperimen</a>
+  </div>
+</div>
+
+<div class="row g-5 g-xl-8 mb-6">
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-gray-600 fw-semibold mb-2">Dataset</div><div class="fs-2hx fw-bold text-gray-800">{{ datasets }}</div><a class="text-primary fw-semibold fs-7" href="{% url 'dataset_list' %}">Lihat dataset</a></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-gray-600 fw-semibold mb-2">Eksperimen</div><div class="fs-2hx fw-bold text-gray-800">{{ experiments }}</div><a class="text-primary fw-semibold fs-7" href="{% url 'experiment_list' %}">Lihat eksperimen</a></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-gray-600 fw-semibold mb-2">Training Jobs</div><div class="fs-2hx fw-bold text-gray-800">{{ jobs }}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-gray-600 fw-semibold mb-2">Model Ready</div><div class="fs-2hx fw-bold text-gray-800">{{ models }}</div><a class="text-primary fw-semibold fs-7" href="{% url 'model_list' %}">Buka model registry</a></div></div></div>
+</div>
+
+<div class="card">
+  <div class="card-header border-0 pt-5"><h2 class="card-title fw-bold">Training terbaru</h2></div>
+  <div class="card-body pt-0 table-responsive">
+    <table class="table align-middle table-row-dashed fs-6 gy-4">
+      <thead><tr class="text-start text-gray-500 fw-bold fs-7 text-uppercase"><th>Job</th><th>Eksperimen</th><th>Status</th><th>Progress</th></tr></thead>
+      <tbody>
+        {% for j in recent_jobs %}
+        <tr><td><a class="fw-bold text-gray-800" href="{% url 'job_detail' j.pk %}">#{{ j.pk }}</a></td><td>{{ j.experiment.name }}</td><td><span class="badge badge-light-primary">{{ j.get_status_display }}</span></td><td><div class="d-flex align-items-center gap-3"><div class="progress flex-grow-1" style="height:6px"><div class="progress-bar" role="progressbar" style="width:{{ j.progress }}%" aria-valuenow="{{ j.progress }}" aria-valuemin="0" aria-valuemax="100"></div></div><span class="text-gray-700 fw-semibold">{{ j.progress }}%</span></div></td></tr>
+        {% empty %}<tr><td colspan="4" class="text-gray-500 text-center py-8">Belum ada job.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

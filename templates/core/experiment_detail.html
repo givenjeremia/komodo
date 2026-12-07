@@ -1,7 +1,13 @@
-{% extends "base.html" %}
+{% extends 'core/layouts/base.html' %}
+{% block title %}{{ experiment.name }} | Detail Eksperimen{% endblock %}
 {% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-4 mb-6">
+  <div><h1 class="mb-2">{{ experiment.name }}</h1><p class="text-gray-600 mb-0">Detail konfigurasi, histori optimasi, dan hasil training.</p></div>
+  <a class="btn btn-light-primary" href="{% url 'experiment_list' %}">Kembali ke Eksperimen</a>
+</div>
 <div class="card">
-  <h1>{{ experiment.name }}</h1>
+  <div class="card-header border-0 pt-5"><h2 class="card-title fw-bold">Ringkasan Eksperimen</h2></div>
+  <div class="card-body pt-0">
   <p>
     Dataset: {{ experiment.dataset.name }} · Model: {{ experiment.get_model_type_display }}
   </p>
@@ -23,17 +29,18 @@
     </table>
   </div>
   <p class="muted">Konfigurasi ini menjadi default eksperimen baru. Setiap Run juga menyimpan snapshot konfigurasi aktual agar riwayat tetap akurat meskipun konfigurasi eksperimen diubah kemudian.</p>
-  <form method="post" action="/datasets/experiments/{{ experiment.pk }}/queue/">
-    {% csrf_token %}<button class="btn">Masukkan ke antrean training</button>
+  <form method="post" action="{% url 'experiment_queue' experiment.pk %}">
+    {% csrf_token %}<button class="btn btn-primary" type="submit">Masukkan ke antrean training</button>
   </form>
   <p class="muted">
-    Pasikan Worker Sudah Berjalan
+    Pastikan worker training sedang berjalan sebelum menambahkan job.
   </p>
+  </div>
 </div>
 
 {% if run_details %}
 <div class="card">
-  <h2>Riwayat Experiment Run (tersimpan di database)</h2>
+  <h2>Riwayat Run Eksperimen</h2>
   <p class="muted">Setiap kali job dijalankan, sistem membuat run baru. Baseline, seluruh kandidat KMA, riwayat iterasi, prediksi testing, dan hasil optimized disimpan permanen di database.</p>
   {% for item in run_details %}
   {% with r=item.run %}
@@ -203,7 +210,7 @@
     </tr>
     {% for j in jobs %}
     <tr>
-      <td><a href="/datasets/jobs/{{ j.pk }}/">#{{ j.pk }}</a></td>
+      <td><a href="{% url 'job_detail' j.pk %}">#{{ j.pk }}</a></td>
       <td>{{ j.get_status_display }}</td>
       <td>{{ j.progress }}%</td>
       <td>{{ j.message }}</td>

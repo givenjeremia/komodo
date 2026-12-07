@@ -1,23 +1,10 @@
-{% extends "base.html" %}
+{% extends 'core/layouts/base.html' %}
+{% block title %}Model Registry | Komodo ML Platform{% endblock %}
 {% block content %}
-<h1>Model Registry</h1>
-<div class="card">
-<table>
-<tr><th>Model</th><th>Versi</th><th>Metrics</th><th>Status</th><th>Action</th></tr>
-{% for v in versions %}
-<tr>
-<td>{{ v.experiment.name }}<br><small>{{ v.experiment.get_model_type_display }}</small></td>
-<td>v{{ v.version }}</td>
-<td>{{ v.metrics }}</td>
-<td>{{ v.get_status_display }}</td>
-<td><div class="actions">
-<a class="btn secondary" href="/datasets/models/{{ v.pk }}/test/">Testing</a>
-{% if v.status == "ready" %}
-<a class="btn secondary" href="/datasets/models/{{ v.pk }}/download/">Download Model</a>
-<a class="btn" href="/datasets/models/{{ v.pk }}/api/">API Management</a>
-{% endif %}
-</div></td>
-</tr>
-{% empty %}<tr><td colspan="5">Belum ada model.</td></tr>{% endfor %}
-</table></div>
+<div class="mb-6"><h1 class="mb-2">Model Registry</h1><p class="text-gray-600 mb-0">Model yang dihasilkan dari eksperimen dan siap untuk diuji atau diintegrasikan.</p></div>
+<div class="card"><div class="card-header border-0 pt-5"><h2 class="card-title fw-bold">Versi Model</h2></div><div class="card-body pt-0 table-responsive">
+<table class="table align-middle table-row-dashed fs-6 gy-4"><thead><tr class="text-gray-500 fw-bold fs-7 text-uppercase"><th>Model</th><th>Versi</th><th>Metrik</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+{% for v in versions %}<tr><td><div class="fw-bold text-gray-800">{{ v.experiment.name }}</div><div class="text-gray-500 fs-7">{{ v.experiment.get_model_type_display }}</div></td><td><span class="badge badge-light-primary">v{{ v.version }}</span></td><td><code>{{ v.metrics }}</code></td><td><span class="badge {% if v.status == 'ready' %}badge-light-success{% else %}badge-light-warning{% endif %}">{{ v.get_status_display }}</span></td><td><div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-light-primary" href="{% url 'model_test' v.pk %}">Testing</a>{% if v.status == 'ready' %}<a class="btn btn-sm btn-light" href="{% url 'model_download' v.pk %}">Download</a><a class="btn btn-sm btn-primary" href="{% url 'model_api_management' v.pk %}">API Management</a>{% endif %}</div></td></tr>
+{% empty %}<tr><td colspan="5" class="text-center text-gray-500 py-10">Belum ada model. Selesaikan training eksperimen untuk membuat model.</td></tr>{% endfor %}
+</tbody></table></div></div>
 {% endblock %}

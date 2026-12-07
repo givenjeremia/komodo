@@ -1,1 +1,18 @@
-{% extends "base.html" %}{% load dict_extras %}{% block content %}<div class="card"><h1>{{ dataset.name }}</h1><p>{{ dataset.description }}</p><p>{{ dataset.rows }} rows × {{ dataset.columns }} columns</p><p>{% for t in dataset.tags.all %}<span class="tag">{{ t.name }}</span> {% endfor %}</p><a class="btn" href="/datasets/experiments/create/">Buat eksperimen</a></div><div class="card"><h3>Preview 10 baris</h3><div style="overflow:auto"><table><tr>{% for c in preview_columns %}<th>{{ c }}</th>{% endfor %}</tr>{% for row in preview %}<tr>{% for c in preview_columns %}<td>{{ row|get_item:c }}</td>{% endfor %}</tr>{% endfor %}</table></div></div>{% endblock %}
+{% extends 'core/layouts/base.html' %}
+{% load dict_extras %}
+{% block title %}{{ dataset.name }} | Dataset{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-4 mb-6">
+  <div><h1 class="mb-2">{{ dataset.name }}</h1><p class="text-gray-600 mb-0">{{ dataset.description|default:"Detail dan pratinjau dataset." }}</p></div>
+  <a class="btn btn-primary" href="{% url 'experiment_create' %}">Buat Eksperimen</a>
+</div>
+<div class="row g-5 mb-6">
+  <div class="col-md-4"><div class="card h-100"><div class="card-body"><div class="text-gray-500 fw-semibold">Jumlah Baris</div><div class="fs-2hx fw-bold">{{ dataset.rows }}</div></div></div></div>
+  <div class="col-md-4"><div class="card h-100"><div class="card-body"><div class="text-gray-500 fw-semibold">Jumlah Kolom</div><div class="fs-2hx fw-bold">{{ dataset.columns }}</div></div></div></div>
+  <div class="col-md-4"><div class="card h-100"><div class="card-body"><div class="text-gray-500 fw-semibold mb-2">Tag</div>{% for t in dataset.tags.all %}<span class="badge badge-light-primary me-1">{{ t.name }}</span>{% empty %}<span class="text-gray-500">Tidak ada tag</span>{% endfor %}</div></div></div>
+</div>
+<div class="card">
+  <div class="card-header border-0 pt-5"><h2 class="card-title fw-bold">Pratinjau 10 Baris</h2></div>
+  <div class="card-body pt-0 table-responsive"><table class="table align-middle table-row-dashed fs-6 gy-4"><thead><tr class="text-gray-500 fw-bold fs-7 text-uppercase">{% for c in preview_columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in preview %}<tr>{% for c in preview_columns %}<td>{{ row|get_item:c }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="100" class="text-center text-gray-500 py-8">Tidak ada baris untuk ditampilkan.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,204 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Tesis | Komodo ML Platform{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'assets/plugins/global/plugins.bundle.css' %}">
+    <link rel="stylesheet" href="{% static 'assets/css/style.bundle.css' %}">
+    <link href="{% static 'assets/plugins/custom/datatables/datatables.bundle.css' %}" rel="stylesheet" type="text/css" />
+    <style>
+		.bg-biru-tua{
+			background-color: #1B2C5D;
+		}
+		.text-biru-tua{
+			color: #03255C;
+		}
+		.bg-kuning-emas{
+			background-color: #FFCB05;
+		}
+		.text-kuning-emas{
+			color: #FFCB05;
+		}
+        .app-sidebar-logo-default { height: auto !important; max-height: none; }
+        .app-sidebar-logo > a { flex: 1 1 auto; min-width: 0; max-width: calc(100% - 38px); overflow: hidden; }
+        .app-sidebar-logo-default { min-width: 0; max-width: 100%; overflow: hidden; gap: .5rem !important; }
+        .app-sidebar-logo-default .brand-copy { min-width: 0; flex: 1 1 auto; }
+        .app-sidebar-logo-default .brand-subtitle { white-space: normal; line-height: 1.15; overflow-wrap: anywhere; }
+        [data-kt-app-sidebar-minimize="on"] .app-sidebar-logo > a { max-width: 100%; }
+        .app-sidebar-logo .brand-icon { width: 42px; height: 42px; flex: 0 0 42px; border-radius: 12px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); display: flex; align-items: center; justify-content: center; }
+        .app-sidebar-logo .brand-icon svg { width: 28px; height: 28px; }
+		.menu .menu-item .menu-link.active {
+            background-color: #01163A !important;
+            color: #FFFFFF !important;
+		}
+		.menu .menu-item .menu-link.active .menu-title {
+			color: white !important;
+		}
+		.menu-item .menu-link.active .menu-icon i {
+			color: white !important;
+		}
+		.menu-item .menu-link.active .menu-icon i .path1,
+		.menu-item .menu-link.active .menu-icon i .path2,
+		.menu-item .menu-link.active .menu-icon i .path3,
+		.menu-item .menu-link.active .menu-icon i .path4 {
+			fill: white !important;
+		}
+
+		.menu .menu-item .menu-link {
+		background-color: transparent !important;
+		}
+
+		.menu .menu-item .menu-link .menu-title {
+			color: white !important;
+			font-weight: 500 !important;
+		}
+
+		.menu .menu-item .menu-link .menu-icon i {
+			color: white !important;
+		}
+
+		.menu .menu-item .menu-link .menu-icon i .path1,
+		.menu .menu-item .menu-link .menu-icon i .path2,
+		.menu .menu-item .menu-link .menu-icon i .path3,
+		.menu .menu-item .menu-link .menu-icon i .path4 {
+			fill: white !important;
+		}
+
+        .menu .menu-item .menu-link:hover {
+            background-color: rgba(255, 255, 255, 0.1) !important;
+            color: #FFFFFF !important;
+            transition: all 0.2s ease-in-out;
+          }
+          
+          .menu .menu-item .menu-link:hover .menu-title {
+            color: #FFFFFF !important;
+          }
+          
+
+		.menu .menu-item .menu-link:hover .menu-icon i,
+		.menu .menu-item .menu-link:hover .menu-icon i .path1,
+		.menu .menu-item .menu-link:hover .menu-icon i .path2,
+		.menu .menu-item .menu-link:hover .menu-icon i .path3,
+		.menu .menu-item .menu-link:hover .menu-icon i .path4 {
+			color: white !important;
+			fill: white !important;
+			
+		}
+
+		html, body {
+			height: 100%;
+			/* width: 100%; */
+			/* overflow: hidden; */
+		}
+
+        /* Compatibility for the existing core pages while they use Metronic's shell. */
+        .core-page .card { padding: 1.5rem; margin-bottom: 1rem; }
+        .core-page .card:has(> .card-body), .core-page .card:has(> .card-header) { padding: 0; }
+        .core-page .card .card { padding: 1rem; }
+        .core-page h1 { color: #181c32; font-size: 1.75rem; font-weight: 700; margin: 0 0 1rem; }
+        .core-page .muted, .core-page small { color: #7e8299; }
+        .core-page .actions { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+        .core-page .tag, .core-page .status { display: inline-block; padding: .35rem .65rem; border-radius: 2rem; background: #f1faff; color: #009ef7; font-size: .8rem; }
+        .core-page .status { background: #e8fff3; color: #50cd89; }
+        .core-page .alert { padding: 1rem 1.25rem; margin-bottom: 1rem; border-radius: .625rem; background: #fff8dd; color: #7e5700; }
+        .core-page table { width: 100%; border-collapse: collapse; }
+        .core-page th, .core-page td { padding: .75rem; border-bottom: 1px solid #eff2f5; text-align: left; vertical-align: top; }
+        .core-page th { color: #7e8299; font-size: .85rem; }
+        .core-page input:not(.form-control), .core-page select:not(.form-select), .core-page textarea:not(.form-control) { max-width: 100%; padding: .75rem 1rem; border: 1px solid #e4e6ef; border-radius: .625rem; }
+        .core-page input[type="checkbox"], .core-page input[type="radio"] { width: auto; padding: 0; }
+        .core-page form p { margin-bottom: 1.25rem; }
+        .core-page form p label { display: block; margin-bottom: .5rem; font-weight: 600; color: #3f4254; }
+        .core-page pre { white-space: pre-wrap; overflow: auto; background: #1e1e2d; color: #e4e6ef; padding: 1rem; border-radius: .625rem; }
+        .core-page .btn.secondary { background: #f1faff; border-color: #f1faff; color: #009ef7; }
+        .core-page .btn.danger { background: #fff5f8; border-color: #fff5f8; color: #f1416c; }
+        .core-page .btn:not(.btn-primary):not(.btn-light-primary):not(.secondary):not(.danger) { background: #009ef7; border-color: #009ef7; color: #fff; }
+
+		#kt_app_content {
+			min-height: 0;
+			/* width: 100%; */
+			overflow-y: auto;
+			overflow-x: hidden; /* cegah scroll horizontal */
+		}
+
+		#kt_app_content_container {
+			/* width: 100%;
+			max-width: 100% !important;  */
+			padding-left: 1rem;
+			padding-right: 1rem;
+			box-sizing: border-box;
+		}
+
+		.app-container.container-fluid {
+			/* max-width: 100% !important; */
+			padding: 0 1rem;
+		}
+
+	</style>
+    {% block styles %}
+    
+    {% endblock %}
+</head>
+<body id="kt_app_body" data-kt-app-layout="light-sidebar" data-kt-app-sidebar-enabled="true" data-kt-app-sidebar-fixed="true" data-kt-app-sidebar-hoverable="true" data-kt-app-sidebar-push-header="true" data-kt-app-sidebar-push-toolbar="true" data-kt-app-sidebar-push-footer="true" data-kt-app-toolbar-enabled="true" class="app-default">
+    
+    <div class="d-flex flex-column flex-root app-root" id="kt_app_root">
+		<div class="app-page flex-column flex-column-fluid bg-biru-tua" id="kt_app_page">
+			
+            {% include "core/components/sidebar.html" %}
+			<div class="app-wrapper flex-column flex-row-fluid" id="kt_app_wrapper">
+                <div class="rounded-bottom-5 rounded-top-5 d-flex flex-column p-3" style="height: 100vh;">
+
+					<div class="flex-shrink-0">
+						{% include "core/components/header.html" %}
+					</div>
+					<div class="flex-grow-1 d-flex flex-column overflow-hidden bg-secondary rounded-bottom-5">
+                        {% block toolbar %}{% endblock %}
+			
+						<div id="kt_app_content" class="flex-grow-1 overflow-auto core-page">
+							<div id="kt_app_content_container" class="app-container container-fluid py-4"  style="max-width: 100% !important; overflow-x: hidden;">
+                                {% if messages %}{% for message in messages %}<div class="alert">{{ message }}</div>{% endfor %}{% endif %}
+                                {% block content %}{% endblock %}
+							</div>
+						</div>
+				
+						<div class="flex-shrink-0">
+                            {% include "core/components/footer.html" %}
+						</div>
+					</div>
+					
+
+				</div>
+			</div>
+
+            
+		</div>
+	</div>
+    
+    <div id="kt_scrolltop" class="scrolltop" data-kt-scrolltop="true">
+		<i class="ki-duotone ki-arrow-up">
+			<span class="path1"></span>
+			<span class="path2"></span>
+		</i>
+	</div>
+    
+    <script src="{% static 'assets/plugins/global/plugins.bundle.js' %}"></script>
+    <script src="{% static 'assets/js/scripts.bundle.js' %}"></script>
+    <script src="{% static 'assets/plugins/custom/datatables/datatables.bundle.js' %}"></script>
+    <script src="{% static 'assets/plugins/custom/tinymce/tinymce.bundle.js' %}"></script>
+    <script src="{% static 'assets/js/lightbox2/lightbox.min.js' %}"></script>
+    <script type="text/javascript">
+        var CSRF_TOKEN = "{{ csrf_token }}";
+    </script>
+    <script>
+      
+    </script>
+    
+    {% block js %}
+    
+    {% endblock %}
+    
+</body>
+</html>
+

@@ -1,11 +1,9 @@
-{% extends "base.html" %}
+{% extends 'core/layouts/base.html' %}
+{% block title %}Buat Eksperimen | Komodo ML Platform{% endblock %}
 {% block content %}
-<div class="card">
-  <h1>Buat Eksperimen Regresi</h1>
-  <p class="muted">Optimizer menggunakan Algoritma Komodo Mlipir (KMA) dengan fitness RMSE dari cross-validation.</p>
-
-  <div class="card" style="margin:16px 0;padding:16px;">
-    <h3>Lima metode regresi dan ruang pencarian hiperparameter</h3>
+<div class="mb-6"><h1 class="mb-2">Buat Eksperimen Regresi</h1><p class="text-gray-600 mb-0">Konfigurasikan eksperimen dan optimasi Komodo Mlipir (KMA).</p></div>
+<div class="card mb-6"><div class="card-body d-flex align-items-start gap-4"><span class="badge badge-light-primary fs-2">i</span><div>
+    <h2 class="fs-4 fw-bold mb-3">Metode regresi dan ruang pencarian</h2>
     <ul>
       <li><strong>Linear Regression:</strong> fit_intercept = True / False</li>
       <li><strong>Polynomial Regression:</strong> degree = integer 1–5</li>
@@ -13,15 +11,21 @@
       <li><strong>SVR:</strong> C = float 0.1–100; kernel = linear / rbf; epsilon = float 0.1–1.0</li>
       <li><strong>Random Forest Regression:</strong> n_estimators = integer 10–200; max_depth = integer 1–50</li>
     </ul>
-    <small>Rentang ini mengikuti spesifikasi penelitian dan akan diproses otomatis oleh KMA.</small>
-  </div>
+    <span class="text-gray-600 fs-7">Rentang ini mengikuti spesifikasi penelitian dan akan diproses otomatis oleh KMA.</span>
+  </div></div></div>
 
-  <form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button class="btn">Simpan Eksperimen</button>
+<div class="card"><div class="card-header border-0 pt-5"><h2 class="card-title fw-bold">Konfigurasi</h2></div><div class="card-body pt-0">
+  <form method="post" class="form">{% csrf_token %}
+    {% for field in form.visible_fields %}<div class="mb-6">
+      <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      {% for error in field.errors %}<div class="text-danger fs-7 mt-2">{{ error }}</div>{% endfor %}
+    </div>{% endfor %}
+    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+    <div class="d-flex gap-3"><button class="btn btn-primary" type="submit">Simpan Eksperimen</button><a class="btn btn-light" href="{% url 'experiment_list' %}">Batal</a></div>
   </form>
-</div>
+</div></div>
 
 <script>
 (function(){

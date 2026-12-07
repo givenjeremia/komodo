@@ -1,1 +1,456 @@
-{% extends "base.html" %}{% block content %}<div class="card" style="max-width:440px;margin:50px auto"><h2>Login</h2><form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn">Masuk</button></form></div>{% endblock %}
+
+{% load static %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Login | Tesis | Komodo ML Platform</title>
+
+    <link rel="stylesheet" href="{% static 'assets/plugins/global/plugins.bundle.css' %}">
+    <link rel="stylesheet" href="{% static 'assets/css/style.bundle.css' %}">
+
+    <style>
+        :root {
+            --login-brand: #1B2C5D;
+            --login-brand-hover: #14234b;
+        }
+
+        html, body { min-height: 100%; }
+        body { background: #f5f7fb; }
+
+        .login-aside {
+            background-color: #1B2C5D;
+            background-image: linear-gradient(145deg, #1B2C5D 0%, #223a75 100%);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-aside::before,
+        .login-aside::after {
+            content: "";
+            position: absolute;
+            border: 1px solid rgba(255,255,255,.08);
+            border-radius: 50%;
+        }
+
+        .login-aside::before {
+            width: 600px;
+            height: 600px;
+            top: -250px;
+            right: -200px;
+        }
+
+        .login-aside::after {
+            width: 450px;
+            height: 450px;
+            bottom: -250px;
+            left: -180px;
+        }
+
+        .aside-content {
+            position: relative;
+            z-index: 2;
+        }
+
+        .brand-icon {
+            width: 65px;
+            height: 65px;
+            border-radius: 18px;
+            background: rgba(255,255,255,.12);
+            border: 1px solid rgba(255,255,255,.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .brand-icon svg {
+            width: 38px;
+            height: 38px;
+        }
+
+        .login-illustration {
+            max-width: 530px;
+            width: 100%;
+            margin-top: 35px;
+        }
+
+        .login-panel {
+            width: 100%;
+            max-width: 420px;
+        }
+
+        .login-input {
+            height: 50px;
+            border-radius: 8px;
+        }
+
+        .login-button {
+            height: 50px;
+            background: var(--login-brand);
+            border-color: var(--login-brand);
+            border-radius: 8px;
+        }
+
+        .login-button:hover {
+            background: var(--login-brand-hover);
+            border-color: var(--login-brand-hover);
+        }
+
+        .login-button:focus-visible { box-shadow: 0 0 0 .25rem rgba(27,44,93,.2); }
+
+        @media (max-width: 991.98px) {
+            .login-aside {
+                min-height: 330px;
+            }
+
+            .login-illustration {
+                max-width: 280px;
+                margin-top: 15px;
+            }
+
+            .login-description {
+                max-width: 500px;
+            }
+        }
+    </style>
+</head>
+
+<body id="kt_body" class="app-blank">
+
+<div class="d-flex flex-column flex-root" id="kt_app_root">
+
+    <div class="d-flex flex-column flex-lg-row flex-column-fluid min-vh-100">
+
+        <!-- LEFT: BRANDING -->
+        <div class="d-flex flex-column flex-lg-row-fluid login-aside">
+
+            <div class="d-flex flex-column flex-center flex-column-fluid p-8 p-lg-15 aside-content">
+
+                <!-- Logo -->
+                <div class="d-flex align-items-center gap-4 mb-8">
+
+                    <div class="brand-icon">
+                        <svg viewBox="0 0 48 48" fill="none"
+                             xmlns="http://www.w3.org/2000/svg">
+                            <path d="M7 36L17 25L25 30L40 12"
+                                  stroke="#FFCB05"
+                                  stroke-width="3.5"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"/>
+                            <circle cx="17" cy="25" r="3"
+                                    fill="#FFFFFF"/>
+                            <circle cx="25" cy="30" r="3"
+                                    fill="#FFFFFF"/>
+                            <circle cx="40" cy="12" r="3.5"
+                                    fill="#FFCB05"/>
+                            <path d="M7 9V40H42"
+                                  stroke="white"
+                                  stroke-width="2"
+                                  stroke-linecap="round"
+                                  opacity=".6"/>
+                        </svg>
+                    </div>
+
+                    <div>
+                        <div class="text-white fw-bold fs-4">
+                            KOMODO ML
+                        </div>
+                        <div class="text-white opacity-75 fs-8">
+                            REGRESSION OPTIMIZATION
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Title -->
+                <div class="text-center">
+
+                    <h1 class="text-white fw-bolder fs-2qx mb-5">
+                        Apps <br>
+                        Improve Regresi<br>
+                        Komodo Mlipir <br>
+                        Semoga Bisa Lulus Hahahaha
+                    </h1>
+
+                    <p class="text-white opacity-75 fs-5 login-description mx-auto">
+                        Platform Tesis optimasi hiperparameter model regresi
+                        berbasis Algoritma Komodo Mlipir untuk
+                        menghasilkan model prediksi yang optimal.<br>
+                        Semoga Bisa Lulus Hahahaha
+                    </p>
+
+                </div>
+
+                <!-- Illustration -->
+                <div class="login-illustration">
+
+                    <svg viewBox="0 0 530 280"
+                         width="100%"
+                         xmlns="http://www.w3.org/2000/svg">
+
+                        <!-- Chart background -->
+                        <rect x="35" y="15" width="460" height="235"
+                              rx="16"
+                              fill="white"
+                              fill-opacity=".07"
+                              stroke="white"
+                              stroke-opacity=".15"/>
+
+                        <!-- Grid -->
+                        <g stroke="white" stroke-opacity=".12"
+                           stroke-dasharray="4 6">
+                            <path d="M75 65H460"/>
+                            <path d="M75 110H460"/>
+                            <path d="M75 155H460"/>
+                            <path d="M75 200H460"/>
+                            <path d="M125 45V215"/>
+                            <path d="M210 45V215"/>
+                            <path d="M295 45V215"/>
+                            <path d="M380 45V215"/>
+                        </g>
+
+                        <!-- Regression curve -->
+                        <path d="M75 195
+                                 C135 185 145 155 195 150
+                                 S275 120 315 105
+                                 S390 55 455 45"
+                              stroke="#FFCB05"
+                              stroke-width="4"
+                              fill="none"
+                              stroke-linecap="round"/>
+
+                        <!-- Data points -->
+                        <g fill="#FFFFFF" stroke="#FFCB05"
+                           stroke-width="2">
+                            <circle cx="95" cy="185" r="6"/>
+                            <circle cx="145" cy="165" r="6"/>
+                            <circle cx="185" cy="172" r="6"/>
+                            <circle cx="235" cy="130" r="6"/>
+                            <circle cx="285" cy="140" r="6"/>
+                            <circle cx="330" cy="95" r="6"/>
+                            <circle cx="375" cy="80" r="6"/>
+                            <circle cx="425" cy="55" r="6"/>
+                        </g>
+
+                        <!-- Axis -->
+                        <path d="M75 45V215H460"
+                              stroke="white"
+                              stroke-opacity=".65"
+                              stroke-width="2"
+                              fill="none"/>
+
+                        <!-- Labels -->
+                        <g fill="white" font-size="11"
+                           font-family="Arial" opacity=".8">
+                            <text x="230" y="238">Regression Model</text>
+                            <text x="43" y="32">Y</text>
+                            <text x="466" y="219">X</text>
+                        </g>
+
+                    </svg>
+
+                </div>
+
+            </div>
+
+            <!-- Footer -->
+            <div class="d-flex flex-center pb-8 aside-content">
+                <span class="text-white opacity-50 fs-7">
+                    Research & Development | 2026
+                </span>
+            </div>
+
+        </div>
+
+
+        <!-- RIGHT: LOGIN FORM -->
+        <div class="d-flex flex-column flex-lg-row-auto w-lg-500px bg-body">
+
+            <div class="d-flex flex-center flex-column flex-column-fluid p-10">
+
+                <div class="login-panel">
+
+                    <!-- Header -->
+                    <div class="mb-10">
+
+                        <h1 class="text-gray-900 fw-bolder fs-2x mb-3">
+                            Selamat Datang!
+                        </h1>
+
+                        <p class="text-gray-500 fw-semibold fs-6">
+                            Masuk ke akun Anda untuk mengakses
+                            platform optimasi regresi.
+                        </p>
+
+                    </div>
+
+
+                    <!-- Form -->
+                    <form method="post"
+                          class="form w-100"
+                          autocomplete="on">
+
+                        {% csrf_token %}
+
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger d-flex align-items-center p-5 mb-8">
+                                <i class="ki-duotone ki-information-5 fs-2hx me-4">
+                                    <span class="path1"></span>
+                                    <span class="path2"></span>
+                                    <span class="path3"></span>
+                                </i>
+
+                                <div class="d-flex flex-column">
+                                    {% for error in form.non_field_errors %}
+                                        <span>{{ error }}</span>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        {% endif %}
+
+
+                        <!-- Username -->
+                        <div class="fv-row mb-7">
+
+                            <label for="id_username" class="form-label fw-bold text-gray-700">
+                                Username
+                            </label>
+
+                            <input
+                                type="text"
+                                id="id_username"
+                                name="{{ form.username.html_name }}"
+                                value="{{ form.username.value|default_if_none:'' }}"
+                                class="form-control form-control-lg form-control-solid login-input"
+                                placeholder="Masukkan username"
+                                autocomplete="username"
+                                required
+                                autofocus
+                            >
+
+                            {% for error in form.username.errors %}
+                                <div class="text-danger fs-7 mt-2">
+                                    {{ error }}
+                                </div>
+                            {% endfor %}
+
+                        </div>
+
+
+                        <!-- Password -->
+                        <div class="fv-row mb-8">
+
+                            <div class="d-flex justify-content-between mb-2">
+                                <label class="form-label fw-bold text-gray-700 mb-0">
+                                    Password
+                                </label>
+                            </div>
+
+                            <div class="position-relative">
+
+                                <input
+                                    type="password"
+                                    name="{{ form.password.html_name }}"
+                                    id="id_password"
+                                    class="form-control form-control-lg form-control-solid login-input"
+                                    placeholder="Masukkan password"
+                                    autocomplete="current-password"
+                                    required
+                                >
+
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-icon position-absolute top-50 end-0 translate-middle-y me-3"
+                                    onclick="togglePassword()"
+                                    aria-label="Tampilkan password"
+                                >
+                                    <i class="ki-duotone ki-eye fs-2"
+                                       id="password_icon">
+                                        <span class="path1"></span>
+                                        <span class="path2"></span>
+                                    </i>
+                                </button>
+
+                            </div>
+
+                            {% for error in form.password.errors %}
+                                <div class="text-danger fs-7 mt-2">
+                                    {{ error }}
+                                </div>
+                            {% endfor %}
+
+                        </div>
+
+
+                        <!-- Submit -->
+                        <div class="d-grid mb-8">
+
+                            <button
+                                type="submit"
+                                class="btn btn-primary login-button fw-bold"
+                                id="kt_sign_in_submit"
+                            >
+
+                                <span class="indicator-label">
+                                    Masuk ke Aplikasi
+                                    <i class="ki-duotone ki-arrow-right fs-3 ms-2">
+                                        <span class="path1"></span>
+                                        <span class="path2"></span>
+                                    </i>
+                                </span>
+
+                                <span class="indicator-progress">
+                                    Memproses...
+                                    <span class="spinner-border spinner-border-sm align-middle ms-2"></span>
+                                </span>
+
+                            </button>
+
+                        </div>
+
+                    </form>
+
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- Scripts -->
+<script src="{% static 'assets/plugins/global/plugins.bundle.js' %}"></script>
+<script src="{% static 'assets/js/scripts.bundle.js' %}"></script>
+
+<script>
+
+    function togglePassword() {
+        const input = document.getElementById('id_password');
+        const icon = document.getElementById('password_icon');
+
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.classList.replace('ki-eye', 'ki-eye-slash');
+        } else {
+            input.type = 'password';
+            icon.classList.replace('ki-eye-slash', 'ki-eye');
+        }
+    }
+
+    document.querySelector('form').addEventListener('submit', function () {
+        const button = document.getElementById('kt_sign_in_submit');
+
+        button.setAttribute('data-kt-indicator', 'on');
+        button.disabled = true;
+    });
+
+</script>
+
+</body>
+</html>

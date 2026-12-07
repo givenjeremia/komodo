@@ -1,1 +1,19 @@
-{% extends "base.html" %}{% block content %}<div class="actions"><h1 style="margin-right:auto">Dataset</h1><a class="btn" href="/datasets/create/">Upload Dataset</a></div><div class="card"><table><tr><th>Nama</th><th>Ukuran</th><th>Tag</th><th>Dibuat</th></tr>{% for d in datasets %}<tr><td><a href="/datasets/{{ d.pk }}/">{{ d.name }}</a><br><small>{{ d.original_filename }}</small></td><td>{{ d.rows }} baris × {{ d.columns }} kolom</td><td>{% for t in d.tags.all %}<span class="tag">{{ t.name }}</span> {% endfor %}</td><td>{{ d.created_at }}</td></tr>{% empty %}<tr><td colspan="4">Belum ada dataset.</td></tr>{% endfor %}</table></div>{% endblock %}
+{% extends 'core/layouts/base.html' %}
+{% block title %}Dataset | Komodo ML Platform{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-4 mb-6">
+  <div><h1 class="mb-2">Dataset</h1><p class="text-gray-600 mb-0">Kelola data yang digunakan untuk eksperimen regresi.</p></div>
+  <a class="btn btn-primary" href="{% url 'dataset_create' %}"><i class="ki-duotone ki-plus fs-2"><span class="path1"></span><span class="path2"></span></i>Upload Dataset</a>
+</div>
+<div class="card">
+  <div class="card-header border-0 pt-5"><h2 class="card-title fw-bold">Daftar Dataset</h2></div>
+  <div class="card-body pt-0 table-responsive">
+    <table class="table align-middle table-row-dashed fs-6 gy-4">
+      <thead><tr class="text-start text-gray-500 fw-bold fs-7 text-uppercase"><th>Nama</th><th>Ukuran</th><th>Tag</th><th>Dibuat</th></tr></thead>
+      <tbody>{% for d in datasets %}
+        <tr><td><a class="fw-bold text-gray-800" href="{% url 'dataset_detail' d.pk %}">{{ d.name }}</a><div class="text-gray-500 fs-7">{{ d.original_filename }}</div></td><td>{{ d.rows }} baris × {{ d.columns }} kolom</td><td>{% for t in d.tags.all %}<span class="badge badge-light-primary me-1">{{ t.name }}</span>{% empty %}<span class="text-gray-500">—</span>{% endfor %}</td><td>{{ d.created_at|date:"d M Y H:i" }}</td></tr>
+      {% empty %}<tr><td colspan="4" class="text-center text-gray-500 py-10">Belum ada dataset. Upload dataset untuk memulai eksperimen.</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

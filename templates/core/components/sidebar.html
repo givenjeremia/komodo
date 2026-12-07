@@ -1,0 +1,71 @@
+{% load static %}
+
+<div id="kt_app_sidebar" class="app-sidebar flex-column " data-kt-drawer="true" data-kt-drawer-name="app-sidebar" data-kt-drawer-activate="{default: true, lg: false}" data-kt-drawer-overlay="true" data-kt-drawer-width="225px" data-kt-drawer-direction="start" data-kt-drawer-toggle="#kt_app_sidebar_mobile_toggle">
+    <div class="app-sidebar-logo px-6 border border-0 flex-column-auto  bg-biru-tua " id="kt_app_sidebar_logo"
+        style="
+        ">
+        <a href="{% url 'dashboard' %}" class="d-flex align-items-center text-decoration-none">
+            <div class="app-sidebar-logo-default d-flex align-items-center gap-3">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M7 36L17 25L25 30L40 12" stroke="#FFCB05" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="17" cy="25" r="3" fill="#FFFFFF"/>
+                        <circle cx="25" cy="30" r="3" fill="#FFFFFF"/>
+                        <circle cx="40" cy="12" r="3.5" fill="#FFCB05"/>
+                        <path d="M7 9V40H42" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+                    </svg>
+                </div>
+                <span class="brand-copy d-flex flex-column">
+                    <span class="text-white fw-bold fs-5 lh-1 text-nowrap">KOMODO ML</span>
+                    <span class="brand-subtitle text-white opacity-75 fs-8 mt-2">REGRESSION OPTIMIZATION</span>
+                </span>
+            </div>
+            <div class="app-sidebar-logo-minimize">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M7 36L17 25L25 30L40 12" stroke="#FFCB05" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="17" cy="25" r="3" fill="#FFFFFF"/>
+                        <circle cx="25" cy="30" r="3" fill="#FFFFFF"/>
+                        <circle cx="40" cy="12" r="3.5" fill="#FFCB05"/>
+                        <path d="M7 9V40H42" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+                    </svg>
+                </div>
+            </div>
+        </a>
+        <div id="kt_app_sidebar_toggle" class="app-sidebar-toggle btn btn-icon btn-sm btn-color-muted btn-active-color-primary body-bg h-30px w-30px position-absolute top-50 start-100 translate-middle rotate" data-kt-toggle="true" data-kt-toggle-state="active" data-kt-toggle-target="body" data-kt-toggle-name="app-sidebar-minimize">
+            <i class="ki-duotone ki-double-left fs-2 rotate-180">
+            <span class="path1"></span>
+            <span class="path2"></span>
+            </i>
+        </div>
+    </div>
+
+    <div class="app-sidebar-menu overflow-hidden flex-column-fluid  bg-biru-tua ">
+        <div id="kt_app_sidebar_menu_wrapper" class="app-sidebar-wrapper hover-scroll-overlay-y my-5" data-kt-scroll="true" data-kt-scroll-activate="true" data-kt-scroll-height="auto" data-kt-scroll-dependencies="#kt_app_sidebar_logo, #kt_app_sidebar_footer" data-kt-scroll-wrappers="#kt_app_sidebar_menu" data-kt-scroll-offset="5px" data-kt-scroll-save-state="true">
+            <div class="px-3 fw-bolder">
+                {% include "core/components/menu.html" %}
+            </div>
+        </div>
+    </div>
+
+    {% if request.user.is_authenticated %}
+    <div class="app-sidebar-footer flex-column-auto bg-biru-tua px-3 pb-5" id="kt_app_sidebar_footer">
+        <div class="menu menu-column menu-rounded fw-semibold fs-6">
+            <div class="menu-item">
+                <form method="post" action="{% url 'logout' %}" class="w-100">
+                    {% csrf_token %}
+                    <button type="submit" class="menu-link w-100 border-0 bg-transparent text-start" style="cursor:pointer">
+                        <span class="menu-icon">
+                            <i class="ki-duotone ki-entrance-left fs-2">
+                                <span class="path1"></span>
+                                <span class="path2"></span>
+                            </i>
+                        </span>
+                        <span class="menu-title">Logout</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>

@@ -1,5 +1,5 @@
 
-{% extends "base.html" %}
+{% extends 'core/layouts/base.html' %}
 
 {% block title %}Perbandingan Model Regresi{% endblock %}
 
@@ -282,7 +282,7 @@
             </p>
         </div>
 
-        <a class="btn secondary" href="{% url 'experiment_list' %}">
+        <a class="btn btn-light-primary" href="{% url 'experiment_list' %}">
             Riwayat Eksperimen
         </a>
     </div>

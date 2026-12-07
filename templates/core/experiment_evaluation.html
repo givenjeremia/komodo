@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends 'core/layouts/base.html' %}
 {% block title %}Evaluasi Eksperimen ML{% endblock %}
 {% block content %}
 <style>
@@ -16,10 +16,21 @@
 .summary-intro{margin:0 0 16px;color:#64748b;line-height:1.65}.summary-section{margin:0 0 16px}.summary-section h2{font-size:18px;margin:0 0 5px}.summary-section p{font-size:13px;color:#64748b;margin:0 0 12px}.summary-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.summary-chart-card{min-width:0}.summary-chart-card .chart-frame{position:relative;width:100%;height:320px;min-height:320px;max-height:320px;overflow:hidden}.summary-chart-card .chart-frame canvas{display:block;width:100% !important;height:100% !important;max-height:100% !important}.summary-chart-card.full{grid-column:1/-1}.summary-chart-card.full .chart-frame{height:390px;min-height:390px;max-height:390px}.summary-note{font-size:12px;color:#64748b;line-height:1.6;margin-top:8px}.research-callout{border-left:4px solid #2563eb;background:#eff6ff;padding:13px 15px;border-radius:8px;color:#334155;font-size:13px;line-height:1.65;margin:14px 0 18px}
 @media(max-width:760px){.summary-chart-grid{grid-template-columns:1fr}.summary-chart-card.full{grid-column:auto}.summary-chart-card .chart-frame,.summary-chart-card.full .chart-frame{height:280px;min-height:280px;max-height:280px}}
 
+.kpi-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin:0 0 20px}
+.kpi-grid .kpi{display:flex;flex-direction:row;align-items:center;gap:14px;min-width:0;min-height:116px;margin:0;padding:22px!important}
+.kpi-icon{flex:0 0 48px;width:48px;height:48px;border-radius:14px;background:#edf3ff;color:#2457d6;display:grid;place-items:center;font-size:21px}
+.kpi-copy{min-width:0}
+.kpi-label{display:block;color:#7e8299;font-size:13px;line-height:1.4}
+.kpi strong{display:block;color:#181c32;font-size:25px;line-height:1.2;margin-top:5px;overflow-wrap:anywhere}
+.kpi-meta{display:block;color:#7e8299;font-size:12px;line-height:1.4;margin-top:5px}
+@media(max-width:1200px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kpi-grid .kpi{min-height:100px;padding:16px!important}.kpi-icon{flex-basis:42px;width:42px;height:42px}}
+@media(max-width:480px){.kpi-grid{grid-template-columns:1fr}}
+
 </style>
 <div class="eval-head">
-  <div><h1>Evaluasi Eksperimen</h1><p class="eval-sub">Analisis performa seluruh training berdasarkan dataset, model, dan metrik evaluasi.</p></div>
-  <a class="btn secondary" href="{% url 'experiment_list' %}">Daftar Eksperimen</a>
+  <div><h1>Dashboard Eksperimen</h1><p class="eval-sub">Analisis performa seluruh training berdasarkan dataset, model, dan metrik evaluasi.</p></div>
+  <a class="btn btn-light-primary" href="{% url 'experiment_list' %}">Daftar Eksperimen</a>
 </div>
 <div class="card">
   <form method="get" class="filter-grid">
@@ -27,15 +38,15 @@
     <div><label for="model">Model</label><select id="model" name="model"><option value="all">Semua Model</option>{% for key,label in model_choices %}<option value="{{ key }}" {% if selected_model == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
     <div><label for="status">Status</label><select id="status" name="status"><option value="all" {% if selected_status == 'all' %}selected{% endif %}>Semua Status</option><option value="completed" {% if selected_status == 'completed' %}selected{% endif %}>Completed</option><option value="running" {% if selected_status == 'running' %}selected{% endif %}>Running</option><option value="failed" {% if selected_status == 'failed' %}selected{% endif %}>Failed</option></select></div>
     <div><label for="period">Periode</label><select id="period" name="period"><option value="all" {% if selected_period == 'all' %}selected{% endif %}>Semua Waktu</option><option value="7" {% if selected_period == '7' %}selected{% endif %}>7 Hari</option><option value="30" {% if selected_period == '30' %}selected{% endif %}>30 Hari</option><option value="90" {% if selected_period == '90' %}selected{% endif %}>90 Hari</option><option value="365" {% if selected_period == '365' %}selected{% endif %}>1 Tahun</option></select></div>
-    <button class="btn" type="submit">Terapkan</button><a class="btn secondary" href="{% url 'experiment_evaluation' %}">Reset</a>
+    <button class="btn btn-primary" type="submit">Terapkan</button><a class="btn btn-light" href="{% url 'experiment_evaluation' %}">Reset</a>
   </form>
 </div>
-<div class="grid">
-  <div class="card kpi"><div class="kpi-icon">⚗</div><div><small>Total Training</small><strong>{{ total_runs }}</strong></div></div>
-  <div class="card kpi"><div class="kpi-icon">✓</div><div><small>Completed</small><strong>{{ completed_count }}</strong></div></div>
-  <div class="card kpi"><div class="kpi-icon">▤</div><div><small>Dataset</small><strong>{{ dataset_count }}</strong></div></div>
-  <div class="card kpi"><div class="kpi-icon">◇</div><div><small>Model diuji</small><strong>{{ model_count }}</strong></div></div>
-  <div class="card kpi best-card"><div class="kpi-icon">🏆</div><div><small>R² terbaik (hasil optimized)</small>{% if best_model %}<strong>{{ best_model.value }}</strong><div><small>{{ best_model.label }} · {{ best_model.dataset }}</small></div>{% else %}<strong>-</strong>{% endif %}</div></div>
+<div class="kpi-grid">
+  <div class="card kpi"><div class="kpi-icon" aria-hidden="true">⚗</div><div class="kpi-copy"><span class="kpi-label">Total Training</span><strong>{{ total_runs }}</strong></div></div>
+  <div class="card kpi"><div class="kpi-icon" aria-hidden="true">✓</div><div class="kpi-copy"><span class="kpi-label">Completed</span><strong>{{ completed_count }}</strong></div></div>
+  <div class="card kpi"><div class="kpi-icon" aria-hidden="true">▤</div><div class="kpi-copy"><span class="kpi-label">Dataset</span><strong>{{ dataset_count }}</strong></div></div>
+  <div class="card kpi"><div class="kpi-icon" aria-hidden="true">◇</div><div class="kpi-copy"><span class="kpi-label">Model diuji</span><strong>{{ model_count }}</strong></div></div>
+  <div class="card kpi best-card"><div class="kpi-icon" aria-hidden="true">🏆</div><div class="kpi-copy"><span class="kpi-label">R² terbaik (hasil optimized)</span>{% if best_model %}<strong>{{ best_model.value }}</strong><span class="kpi-meta">{{ best_model.label }} · {{ best_model.dataset }}</span>{% else %}<strong>-</strong>{% endif %}</div></div>
 </div>
 <nav class="eval-tabs" role="tablist" aria-label="Navigasi evaluasi">
   <button type="button" class="eval-tab active" role="tab" aria-selected="true" aria-controls="tab-ringkasan" data-tab="tab-ringkasan">▣ Ringkasan</button>
@@ -132,7 +143,7 @@
 <section class="tab-panel" id="tab-history" role="tabpanel">
 <div class="card">
   <h2 class="section-title">Riwayat Evaluasi</h2><div class="table-wrap"><table><thead><tr><th>Eksperimen</th><th>Dataset</th><th>Model</th><th>Status</th><th>Baseline R²</th><th>Optimized R²</th><th>Optimized RMSE</th><th>Mulai</th><th>Aksi</th></tr></thead><tbody>
-  {% for run in recent_runs %}<tr><td><strong>{{ run.experiment.name }}</strong><br><small>#{{ run.experiment_id }} · Run {{ run.run_number }}</small></td><td>{{ run.experiment.dataset.name }}</td><td>{{ run.experiment.get_model_type_display }}</td><td><span class="status-chip status-{{ run.status }}">{{ run.get_status_display }}</span></td><td>{{ run.baseline_metrics.r2|default_if_none:'-' }}</td><td>{{ run.optimized_metrics.r2|default_if_none:'-' }}</td><td>{{ run.optimized_metrics.rmse|default_if_none:'-' }}</td><td>{{ run.started_at|date:'d M Y H:i' }}</td><td class="table-actions"><a class="btn secondary" href="{% url 'experiment_detail' run.experiment_id %}">Detail</a></td></tr>{% empty %}<tr><td colspan="9" class="muted">Belum ada riwayat training.</td></tr>{% endfor %}
+  {% for run in recent_runs %}<tr><td><strong>{{ run.experiment.name }}</strong><br><small>#{{ run.experiment_id }} · Run {{ run.run_number }}</small></td><td>{{ run.experiment.dataset.name }}</td><td>{{ run.experiment.get_model_type_display }}</td><td><span class="status-chip status-{{ run.status }}">{{ run.get_status_display }}</span></td><td>{{ run.baseline_metrics.r2|default_if_none:'-' }}</td><td>{{ run.optimized_metrics.r2|default_if_none:'-' }}</td><td>{{ run.optimized_metrics.rmse|default_if_none:'-' }}</td><td>{{ run.started_at|date:'d M Y H:i' }}</td><td class="table-actions"><a class="btn btn-sm btn-light-primary" href="{% url 'experiment_detail' run.experiment_id %}">Detail</a></td></tr>{% empty %}<tr><td colspan="9" class="muted">Belum ada riwayat training.</td></tr>{% endfor %}
   </tbody></table></div><small class="muted">Maksimal 30 training terbaru ditampilkan pada tabel ini. KPI dan agregasi dihitung dari seluruh training sesuai filter.</small>
 </div>
 </section>

@@ -1,0 +1,100 @@
+
+{% load static %}
+{% with request.resolver_match.url_name as url_name %}
+
+<div class="menu menu-column menu-rounded menu-sub-indention fw-semibold fs-6"
+     id="kt_app_sidebar_menu"
+     data-kt-menu="true"
+     data-kt-menu-expand="false">
+
+    <!-- Dashboard -->
+    <div class="menu-item">
+        <a class="menu-link {% if url_name == 'dashboard' %}active{% endif %}"
+           href="{% url 'dashboard' %}">
+            <span class="menu-icon">
+                <i class="ki-duotone ki-element-11 fs-2">
+                    <span class="path1"></span>
+                    <span class="path2"></span>
+                    <span class="path3"></span>
+                    <span class="path4"></span>
+                </i>
+            </span>
+            <span class="menu-title">Dashboard</span>
+        </a>
+    </div>
+
+    <!-- Datasets -->
+    <div class="menu-item">
+        <a class="menu-link {% if url_name == 'dataset_list' or url_name == 'dataset_create' or url_name == 'dataset_detail' %}active{% endif %}"
+           href="{% url 'dataset_list' %}">
+            <span class="menu-icon">
+                <i class="ki-duotone ki-folder fs-2">
+                    <span class="path1"></span>
+                    <span class="path2"></span>
+                </i>
+            </span>
+            <span class="menu-title">Datasets</span>
+        </a>
+    </div>
+
+    <!-- Experiments -->
+    <div class="menu-item">
+        <a class="menu-link {% if url_name == 'experiment_list' or url_name == 'experiment_create' or url_name == 'experiment_detail' or url_name == 'experiment_queue' or url_name == 'job_detail' %}active{% endif %}"
+           href="{% url 'experiment_list' %}">
+            <span class="menu-icon">
+                <i class="ki-duotone ki-flask fs-2">
+                    <span class="path1"></span>
+                    <span class="path2"></span>
+                </i>
+            </span>
+            <span class="menu-title">Experiments</span>
+        </a>
+    </div>
+
+    <!-- Evaluasi -->
+    {% comment %} <div class="menu-item">
+        <a class="menu-link {% if url_name == 'experiment_evaluation' %}active{% endif %}"
+           href="{% url 'experiment_evaluation' %}">
+            <span class="menu-icon">
+                <i class="ki-duotone ki-chart-line-up fs-2">
+                    <span class="path1"></span>
+                    <span class="path2"></span>
+                </i>
+            </span>
+            <span class="menu-title">Evaluasi</span>
+        </a>
+    </div> {% endcomment %}
+
+    <!-- Perbandingan -->
+    <div class="menu-item">
+        <a class="menu-link {% if url_name == 'experiment_comparison' %}active{% endif %}"
+           href="{% url 'experiment_comparison' %}">
+            <span class="menu-icon">
+                <i class="ki-duotone ki-chart-simple fs-2">
+                    <span class="path1"></span>
+                    <span class="path2"></span>
+                    <span class="path3"></span>
+                    <span class="path4"></span>
+                </i>
+            </span>
+            <span class="menu-title">Perbandingan</span>
+        </a>
+    </div>
+
+    <!-- Model Registry -->
+    <div class="menu-item">
+        <a class="menu-link {% if url_name == 'model_list' or url_name == 'model_test' or url_name == 'model_download' or url_name == 'model_api_management' %}active{% endif %}"
+           href="{% url 'model_list' %}">
+            <span class="menu-icon">
+                <i class="ki-duotone ki-abstract-26 fs-2">
+                    <span class="path1"></span>
+                    <span class="path2"></span>
+                </i>
+            </span>
+            <span class="menu-title">Model Registry</span>
+        </a>
+    </div>
+
+</div>
+
+{% endwith %}

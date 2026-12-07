@@ -1,18 +1,11 @@
-{% extends "base.html" %}{% block content %}
-<div class="card">
-  <h1>Testing {{ version.experiment.name }} v{{ version.version }}</h1>
-  <p>Masukkan JSON sesuai fitur: {{ version.metrics.features|join:", " }}</p>
-  <form method="post">
-    {% csrf_token %}<label>Input JSON</label
-    ><textarea name="input_json" rows="8">
-{"records": [{"feature1": 10, "feature2": 20}]}</textarea
-    ><button class="btn">Predict</button>
-  </form>
-  {% if error %}
-  <div class="alert">{{ error }}</div>
-  {% endif %}{% if result %}
-  <h3>Hasil prediksi</h3>
-  <pre>{{ result }}</pre>
-  {% endif %}
-</div>
+{% extends 'core/layouts/base.html' %}
+{% block title %}Uji Model | {{ version.experiment.name }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-4 mb-6"><div><h1 class="mb-2">Uji Model</h1><p class="text-gray-600 mb-0">{{ version.experiment.name }} · {{ version.experiment.get_model_type_display }} · v{{ version.version }}</p></div><a class="btn btn-light-primary" href="{% url 'model_list' %}">Kembali ke Registry</a></div>
+<div class="card"><div class="card-header border-0 pt-5"><h2 class="card-title fw-bold">Input Prediksi</h2></div><div class="card-body pt-0">
+  <p class="text-gray-600">Kirim data JSON dengan fitur: <code>{{ version.metrics.features|join:", " }}</code></p>
+  <form method="post" class="form">{% csrf_token %}<label class="form-label fw-semibold" for="input_json">Input JSON</label><textarea class="form-control form-control-solid font-monospace mb-5" id="input_json" name="input_json" rows="8">{"records": [{"feature1": 10, "feature2": 20}]}</textarea><button class="btn btn-primary" type="submit">Jalankan Prediksi</button></form>
+  {% if error %}<div class="alert alert-danger mt-5">{{ error }}</div>{% endif %}
+  {% if result %}<div class="separator my-6"></div><h3 class="fs-4 fw-bold">Hasil Prediksi</h3><pre>{{ result }}</pre>{% endif %}
+</div></div>
 {% endblock %}
