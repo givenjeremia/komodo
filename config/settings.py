@@ -9,7 +9,7 @@ import json
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.getenv("SECRET_KEY", "development-only-change-me")
-DEBUG = os.getenv("DEBUG", "True").lower() == "true"
+DEBUG = False
 
 # ALLOWED_HOSTS = [
 #     x.strip()
