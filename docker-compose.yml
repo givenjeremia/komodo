@@ -35,7 +35,7 @@ services:
     container_name: komodo_worker
     restart: unless-stopped
     init: true
-    stop_grace_period: 30s
+    stop_grace_period: 1m
 
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -56,5 +56,5 @@ services:
       - manage.py
       - run_training_worker
 
-    mem_limit: 4g
-    cpus: 1.25
+    mem_limit: 6g
+    cpus: 1.5
