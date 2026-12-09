@@ -21,19 +21,21 @@ services:
       - --bind
       - 0.0.0.0:8000
       - --workers
-      - "2"
+      - "1"
       - --threads
-      - "2"
+      - "1"
       - --timeout
       - "150"
 
-    mem_limit: 1500m
-    cpus: 0.75
+    mem_limit: 2g
+    cpus: 1.0
 
   worker:
     build: .
     container_name: komodo_worker
     restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
 
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -41,11 +43,18 @@ services:
     volumes:
       - /var/www/komodo/media:/app/media
 
+    environment:
+      KMA_WORKER_POLL_SECONDS: "3"
+      KMA_WORKER_MAX_CONCURRENT: "2"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
+
     command:
       - python
       - manage.py
       - run_training_worker
 
     mem_limit: 4g
-    cpus: 1.0
-
+    cpus: 1.25

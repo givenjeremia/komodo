@@ -620,16 +620,19 @@ def model_api_management(request, pk):
     })
 
 
-import json
-from collections import defaultdict
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count
+from django.db.models import Avg, Count, F, FloatField, Q
+from django.db.models.functions import Cast
+from django.db.models.fields.json import KeyTextTransform
 from django.shortcuts import render
 from django.utils import timezone
 
-from .models import Dataset, ExperimentRun, MLExperiment
+from .models import (
+    Dataset, ExperimentRun, MLExperiment, ModelVersion, OptimizationIteration,
+    PredictionResult, TrainingJob,
+)
 
 
 def _number(value, digits=4):
@@ -641,18 +644,19 @@ def _number(value, digits=4):
         return None
 
 
+def _metric_expr(field, key):
+    return Cast(KeyTextTransform(key, field), FloatField())
+
+
 @login_required
 def experiment_evaluation(request, dashboard_mode=False):
-    """Agregasi evaluasi; dapat ditampilkan sebagai halaman evaluasi atau dashboard utama."""
+    """Render evaluasi dengan agregasi di database dan hanya mengambil baris yang ditampilkan."""
     dataset_id = request.GET.get("dataset", "all")
     model_type = request.GET.get("model", "all")
     status = request.GET.get("status", "all")
     period = request.GET.get("period", "all")
 
-    runs = ExperimentRun.objects.select_related(
-        "experiment", "experiment__dataset", "job"
-    ).order_by("-started_at")
-
+    runs = ExperimentRun.objects.select_related("experiment", "experiment__dataset", "job")
     if dataset_id != "all":
         runs = runs.filter(experiment__dataset_id=dataset_id)
     if model_type != "all":
@@ -662,186 +666,135 @@ def experiment_evaluation(request, dashboard_mode=False):
     if period in {"7", "30", "90", "365"}:
         runs = runs.filter(started_at__gte=timezone.now() - timedelta(days=int(period)))
 
-    run_rows = list(runs)
-    completed = [r for r in run_rows if r.status == "completed"]
-    datasets = Dataset.objects.order_by("name")
     model_choices = MLExperiment.MODEL_CHOICES
+    model_labels = dict(model_choices)
+    datasets = Dataset.objects.order_by("name")
+    completed_runs = runs.filter(status="completed")
+    run_counts = runs.aggregate(
+        total=Count("pk"),
+        completed=Count("pk", filter=Q(status="completed")),
+        failed=Count("pk", filter=Q(status="failed")),
+        running=Count("pk", filter=Q(status="running")),
+        datasets=Count("experiment__dataset_id", distinct=True),
+        models=Count("experiment__model_type", distinct=True),
+    )
 
-    # Hanya metrik test set hasil model optimized yang digunakan untuk ranking.
-    model_buckets = defaultdict(lambda: {"label": "", "r2": [], "rmse": [], "mae": [], "count": 0})
-    dataset_buckets = defaultdict(lambda: {"label": "", "models": defaultdict(list), "count": 0})
-    model_dataset = defaultdict(dict)
-    experiment_distribution = defaultdict(int)
-    best_model = None
-
-    for run in completed:
-        exp = run.experiment
-        metrics = run.optimized_metrics or {}
-        label = exp.get_model_type_display()
-        bucket = model_buckets[exp.model_type]
-        bucket["label"] = label
-        bucket["count"] += 1
-        for metric in ("r2", "rmse", "mae"):
-            value = _number(metrics.get(metric))
-            if value is not None:
-                bucket[metric].append(value)
-        ds_bucket = dataset_buckets[exp.dataset_id]
-        ds_bucket["label"] = exp.dataset.name
-        ds_bucket["count"] += 1
-        r2 = _number(metrics.get("r2"))
-        if r2 is not None:
-            ds_bucket["models"][exp.model_type].append(r2)
-            model_dataset[exp.model_type][exp.dataset_id] = r2
-        experiment_distribution[exp.model_type] += 1
-        if r2 is not None and (best_model is None or r2 > best_model["value"]):
-            best_model = {"label": label, "value": r2, "dataset": exp.dataset.name, "experiment": exp}
-
+    # Nilai numerik metrik JSON dikonversi dan dirata-ratakan oleh PostgreSQL.
     model_summary = []
-    for key, bucket in model_buckets.items():
+    model_averages = completed_runs.values("experiment__model_type").annotate(
+        count=Count("pk"),
+        r2=Avg(_metric_expr("optimized_metrics", "r2")),
+        rmse=Avg(_metric_expr("optimized_metrics", "rmse")),
+        mae=Avg(_metric_expr("optimized_metrics", "mae")),
+    )
+    for row in model_averages:
+        key = row["experiment__model_type"]
         model_summary.append({
-            "key": key, "label": bucket["label"], "count": bucket["count"],
-            "r2": _number(sum(bucket["r2"]) / len(bucket["r2"])) if bucket["r2"] else None,
-            "rmse": _number(sum(bucket["rmse"]) / len(bucket["rmse"])) if bucket["rmse"] else None,
-            "mae": _number(sum(bucket["mae"]) / len(bucket["mae"])) if bucket["mae"] else None,
+            "key": key, "label": model_labels.get(key, key), "count": row["count"],
+            "r2": _number(row["r2"]), "rmse": _number(row["rmse"]), "mae": _number(row["mae"]),
         })
-    model_summary.sort(key=lambda x: (x["r2"] is None, -(x["r2"] or 0)))
+    model_summary.sort(key=lambda row: (row["r2"] is None, -(row["r2"] or 0)))
 
-    dataset_summary = []
-    for dataset_pk, bucket in dataset_buckets.items():
-        dataset_summary.append({
-            "id": dataset_pk, "label": bucket["label"], "count": bucket["count"],
-            "r2": _number(sum(v for values in bucket["models"].values() for v in values) /
-                          sum(len(values) for values in bucket["models"].values()))
-                  if any(bucket["models"].values()) else None,
-        })
+    dataset_summary = [{
+        "id": row["experiment__dataset_id"], "label": row["experiment__dataset__name"],
+        "count": row["count"], "r2": _number(row["r2"]),
+    } for row in completed_runs.values(
+        "experiment__dataset_id", "experiment__dataset__name"
+    ).annotate(count=Count("pk"), r2=Avg(_metric_expr("optimized_metrics", "r2")))]
 
-    matrix = []
     matrix_datasets = list(datasets.filter(pk=dataset_id)) if dataset_id != "all" else list(datasets)
     matrix_models = [(key, label) for key, label in model_choices if model_type == "all" or key == model_type]
+    matrix_values = {
+        (row["experiment__model_type"], row["experiment__dataset_id"]): _number(row["r2"])
+        for row in completed_runs.values("experiment__model_type", "experiment__dataset_id")
+        .annotate(r2=Avg(_metric_expr("optimized_metrics", "r2")))
+    }
+    matrix = []
     for key, label in matrix_models:
-        values = []
-        for ds in matrix_datasets:
-            values.append({"dataset": ds.name, "value": model_dataset.get(key, {}).get(ds.pk)})
+        values = [{"dataset": ds.name, "value": matrix_values.get((key, ds.pk))} for ds in matrix_datasets]
         if any(cell["value"] is not None for cell in values):
             matrix.append({"model": label, "values": values})
 
-    # Konvergensi KMA: rata-rata best_fitness per iterasi dari run yang terpilih.
-    iteration_values = defaultdict(list)
-    for run in completed:
-        for point in run.iterations.all():
-            val = _number(point.best_fitness)
-            if val is not None:
-                iteration_values[point.iteration].append(val)
-    convergence = [{"iteration": i, "fitness": _number(sum(vals) / len(vals))}
-                   for i, vals in sorted(iteration_values.items())]
+    # Perbandingan baseline/optimized diringkas per model di SQL.
+    paired_filter = (
+        Q(baseline_metrics__rmse__isnull=False, optimized_metrics__rmse__isnull=False)
+        | Q(baseline_metrics__mae__isnull=False, optimized_metrics__mae__isnull=False)
+        | Q(baseline_metrics__r2__isnull=False, optimized_metrics__r2__isnull=False)
+    )
+    paired_rows = completed_runs.values("experiment__model_type").annotate(
+        count=Count("pk", filter=(
+            paired_filter
+        )),
+        baseline_rmse=Avg(_metric_expr("baseline_metrics", "rmse"), filter=Q(optimized_metrics__rmse__isnull=False)),
+        optimized_rmse=Avg(_metric_expr("optimized_metrics", "rmse"), filter=Q(baseline_metrics__rmse__isnull=False)),
+        baseline_mae=Avg(_metric_expr("baseline_metrics", "mae"), filter=Q(optimized_metrics__mae__isnull=False)),
+        optimized_mae=Avg(_metric_expr("optimized_metrics", "mae"), filter=Q(baseline_metrics__mae__isnull=False)),
+        baseline_r2=Avg(_metric_expr("baseline_metrics", "r2"), filter=Q(optimized_metrics__r2__isnull=False)),
+        optimized_r2=Avg(_metric_expr("optimized_metrics", "r2"), filter=Q(baseline_metrics__r2__isnull=False)),
+    )
+    paired_by_model = {row["experiment__model_type"]: row for row in paired_rows}
 
-    baseline_vs_optimized = {"baseline": {"rmse": [], "mae": [], "r2": []},
-                             "optimized": {"rmse": [], "mae": [], "r2": []}}
-    for run in completed:
-        for metric in ("rmse", "mae", "r2"):
-            b = _number((run.baseline_metrics or {}).get(metric))
-            o = _number((run.optimized_metrics or {}).get(metric))
-            if b is not None and o is not None:
-                baseline_vs_optimized["baseline"][metric].append(b)
-                baseline_vs_optimized["optimized"][metric].append(o)
-    # Perbandingan baseline vs optimized per model (hanya run completed
-    # yang memiliki kedua nilai metrik, sehingga pasangan yang dibandingkan setara).
     per_model_comparison = []
-    model_pair_buckets = {
-        key: {
-            "label": label, "count": 0, "runs": [], "best_run": None,
-            "baseline": {"rmse": [], "mae": [], "r2": []},
-            "optimized": {"rmse": [], "mae": [], "r2": []},
-        }
-        for key, label in model_choices
-    }
-    for run in completed:
-        key = run.experiment.model_type
-        if key not in model_pair_buckets:
-            model_pair_buckets[key] = {
-                "label": run.experiment.get_model_type_display(), "count": 0, "runs": [], "best_run": None,
-                "baseline": {"rmse": [], "mae": [], "r2": []},
-                "optimized": {"rmse": [], "mae": [], "r2": []},
-            }
-        bucket = model_pair_buckets[key]
-        # Best run per model: R² optimized tertinggi; jika R² tidak tersedia,
-        # gunakan RMSE optimized terendah. Tie-breaker memakai RMSE terendah.
-        current_best = bucket["best_run"]
-        candidate_r2 = _number((run.optimized_metrics or {}).get("r2"))
-        candidate_rmse = _number((run.optimized_metrics or {}).get("rmse"))
-        current_r2 = _number((current_best.optimized_metrics or {}).get("r2")) if current_best else None
-        current_rmse = _number((current_best.optimized_metrics or {}).get("rmse")) if current_best else None
-        is_better = current_best is None
-        if current_best is not None:
-            if candidate_r2 is not None and current_r2 is not None:
-                is_better = candidate_r2 > current_r2 or (candidate_r2 == current_r2 and candidate_rmse is not None and (current_rmse is None or candidate_rmse < current_rmse))
-            elif candidate_r2 is not None and current_r2 is None:
-                is_better = True
-            elif candidate_r2 is None and current_r2 is None and candidate_rmse is not None:
-                is_better = current_rmse is None or candidate_rmse < current_rmse
-        if is_better:
-            bucket["best_run"] = run
-        paired_any = False
+    best_runs = {}
+    for key, label in model_choices:
+        row = paired_by_model.get(key, {})
+        best_run = completed_runs.filter(experiment__model_type=key).annotate(
+            optimized_r2=_metric_expr("optimized_metrics", "r2"),
+            optimized_rmse=_metric_expr("optimized_metrics", "rmse"),
+        ).order_by(F("optimized_r2").desc(nulls_last=True), F("optimized_rmse").asc(nulls_last=True), "pk").first()
+        if best_run:
+            best_runs[key] = best_run
+        metrics = {}
         for metric in ("rmse", "mae", "r2"):
-            baseline_value = _number((run.baseline_metrics or {}).get(metric))
-            optimized_value = _number((run.optimized_metrics or {}).get(metric))
-            if baseline_value is not None and optimized_value is not None:
-                bucket["baseline"][metric].append(baseline_value)
-                bucket["optimized"][metric].append(optimized_value)
-                paired_any = True
-        if paired_any:
-            bucket["count"] += 1
-            bucket["runs"].append(run)
-
-    for key, bucket in model_pair_buckets.items():
-        row = {"key": key, "label": bucket["label"], "count": bucket["count"],
-               "runs": bucket["runs"][:10], "best_run": bucket["best_run"], "metrics": {}}
-        for metric in ("rmse", "mae", "r2"):
-            baseline_values = bucket["baseline"][metric]
-            optimized_values = bucket["optimized"][metric]
-            baseline_avg = _number(sum(baseline_values) / len(baseline_values)) if baseline_values else None
-            optimized_avg = _number(sum(optimized_values) / len(optimized_values)) if optimized_values else None
+            baseline_avg = _number(row.get(f"baseline_{metric}"))
+            optimized_avg = _number(row.get(f"optimized_{metric}"))
             improvement = None
             if baseline_avg is not None and optimized_avg is not None:
                 if metric in ("rmse", "mae") and baseline_avg != 0:
                     improvement = _number((baseline_avg - optimized_avg) / abs(baseline_avg) * 100, 2)
                 elif metric == "r2":
                     improvement = _number(optimized_avg - baseline_avg, 6)
-            row["metrics"][metric] = {
-                "baseline": baseline_avg, "optimized": optimized_avg,
-                "improvement": improvement,
+            metrics[metric] = {"baseline": baseline_avg, "optimized": optimized_avg, "improvement": improvement}
+        # Ambil maksimal 10 konfigurasi saja untuk setiap metode.
+        recent_for_model = list(
+            completed_runs.filter(experiment__model_type=key).filter(paired_filter)
+            .order_by("-started_at")[:10]
+        )
+        per_model_comparison.append({
+            "key": key, "label": label, "count": row.get("count", 0),
+            "runs": recent_for_model, "best_run": best_run, "metrics": metrics,
+        })
+
+    best_model = None
+    for key, run in best_runs.items():
+        value = _number((run.optimized_metrics or {}).get("r2"))
+        if value is not None and (best_model is None or value > best_model["value"]):
+            best_model = {
+                "label": model_labels.get(key, key), "value": value,
+                "dataset": run.experiment.dataset.name, "experiment": run.experiment,
             }
-        per_model_comparison.append(row)
 
-    # Ikuti urutan model pada pilihan model di aplikasi agar mudah dibaca.
-    model_order = {key: index for index, (key, _label) in enumerate(model_choices)}
-    per_model_comparison.sort(key=lambda item: model_order.get(item["key"], 999))
+    convergence = [{
+        "iteration": row["iteration"], "fitness": _number(row["fitness"]),
+    } for row in OptimizationIteration.objects.filter(run__in=completed_runs)
+        .values("iteration").annotate(fitness=Avg("best_fitness")).order_by("iteration")]
 
-    # Data aktual vs prediksi diambil dari baris test set pada best run setiap model.
-    # Batasi titik yang dikirim ke browser agar halaman tetap ringan.
+    # Prediksi hanya diambil untuk best run tiap metode dan dibatasi 300 baris.
     prediction_series = []
     residual_values = []
     for item in per_model_comparison:
         best_run = item["best_run"]
         if not best_run:
             continue
-        prediction_rows = list(
-            PredictionResult.objects.filter(run=best_run, stage="optimized")
-            .order_by("row_number").values("actual_value", "predicted_value", "absolute_error")[:300]
-        )
-        if not prediction_rows:
-            continue
-        prediction_series.append({
-            "label": item["label"],
-            "run": best_run.run_number,
-            "experiment": best_run.experiment.name,
-            "points": [
-                {"x": _number(row["actual_value"]), "y": _number(row["predicted_value"])}
-                for row in prediction_rows
-            ],
-        })
-        residual_values.extend(_number(row["predicted_value"] - row["actual_value"])
-                               for row in prediction_rows)
+        prediction_rows = list(PredictionResult.objects.filter(run=best_run, stage="optimized")
+            .order_by("row_number").values("actual_value", "predicted_value")[:300])
+        if prediction_rows:
+            prediction_series.append({
+                "label": item["label"], "run": best_run.run_number,
+                "experiment": best_run.experiment.name,
+                "points": [{"x": _number(row["actual_value"]), "y": _number(row["predicted_value"])} for row in prediction_rows],
+            })
+            residual_values.extend(_number(row["predicted_value"] - row["actual_value"]) for row in prediction_rows)
 
     residual_histogram = {"labels": [], "values": []}
     if residual_values:
@@ -860,24 +813,32 @@ def experiment_evaluation(request, dashboard_mode=False):
                 "values": counts,
             }
 
+    # Overall averages are weighted by each paired run, as before; SQL avoids
+    # transferring every metric row to the application process.
+    overall_pairs = completed_runs.aggregate(
+        baseline_rmse=Avg(_metric_expr("baseline_metrics", "rmse"), filter=Q(optimized_metrics__rmse__isnull=False)),
+        optimized_rmse=Avg(_metric_expr("optimized_metrics", "rmse"), filter=Q(baseline_metrics__rmse__isnull=False)),
+        baseline_mae=Avg(_metric_expr("baseline_metrics", "mae"), filter=Q(optimized_metrics__mae__isnull=False)),
+        optimized_mae=Avg(_metric_expr("optimized_metrics", "mae"), filter=Q(baseline_metrics__mae__isnull=False)),
+        baseline_r2=Avg(_metric_expr("baseline_metrics", "r2"), filter=Q(optimized_metrics__r2__isnull=False)),
+        optimized_r2=Avg(_metric_expr("optimized_metrics", "r2"), filter=Q(baseline_metrics__r2__isnull=False)),
+    )
     comparison_metrics = {}
     for metric in ("rmse", "mae", "r2"):
-        left = baseline_vs_optimized["baseline"][metric]
-        right = baseline_vs_optimized["optimized"][metric]
         comparison_metrics[metric] = {
-            "baseline": _number(sum(left) / len(left)) if left else None,
-            "optimized": _number(sum(right) / len(right)) if right else None,
+            "baseline": _number(overall_pairs[f"baseline_{metric}"]),
+            "optimized": _number(overall_pairs[f"optimized_{metric}"]),
         }
 
     chart_data = {
-        "model_labels": [x["label"] for x in model_summary],
-        "model_r2": [x["r2"] for x in model_summary],
-        "model_rmse": [x["rmse"] for x in model_summary],
-        "model_mae": [x["mae"] for x in model_summary],
-        "distribution_labels": [x["label"] for x in model_summary],
-        "distribution_values": [x["count"] for x in model_summary],
-        "convergence_labels": [x["iteration"] for x in convergence],
-        "convergence_values": [x["fitness"] for x in convergence],
+        "model_labels": [item["label"] for item in model_summary],
+        "model_r2": [item["r2"] for item in model_summary],
+        "model_rmse": [item["rmse"] for item in model_summary],
+        "model_mae": [item["mae"] for item in model_summary],
+        "distribution_labels": [item["label"] for item in model_summary],
+        "distribution_values": [item["count"] for item in model_summary],
+        "convergence_labels": [item["iteration"] for item in convergence],
+        "convergence_values": [item["fitness"] for item in convergence],
         "comparison_labels": ["RMSE", "MAE", "R²"],
         "baseline_values": [comparison_metrics[m]["baseline"] for m in ("rmse", "mae", "r2")],
         "optimized_values": [comparison_metrics[m]["optimized"] for m in ("rmse", "mae", "r2")],
@@ -900,12 +861,12 @@ def experiment_evaluation(request, dashboard_mode=False):
         "selected_model": model_type,
         "selected_status": status,
         "selected_period": period,
-        "total_runs": len(run_rows),
-        "completed_count": len(completed),
-        "failed_count": sum(r.status == "failed" for r in run_rows),
-        "running_count": sum(r.status == "running" for r in run_rows),
-        "dataset_count": len({r.experiment.dataset_id for r in run_rows}),
-        "model_count": len({r.experiment.model_type for r in run_rows}),
+        "total_runs": run_counts["total"],
+        "completed_count": run_counts["completed"],
+        "failed_count": run_counts["failed"],
+        "running_count": run_counts["running"],
+        "dataset_count": run_counts["datasets"],
+        "model_count": run_counts["models"],
         "best_model": best_model,
         "model_summary": model_summary,
         "dataset_summary": dataset_summary,
@@ -915,12 +876,12 @@ def experiment_evaluation(request, dashboard_mode=False):
         "comparison_metrics": comparison_metrics,
         "per_model_comparison": per_model_comparison,
         "chart_data": chart_data,
-        "recent_runs": run_rows[:30],
+        "recent_runs": runs.order_by("-started_at")[:30],
         "dashboard_mode": dashboard_mode,
         "platform_datasets": Dataset.objects.count(),
         "platform_experiments": MLExperiment.objects.count(),
         "platform_jobs": TrainingJob.objects.count(),
         "platform_models": ModelVersion.objects.filter(status="ready").count(),
-        "recent_jobs": TrainingJob.objects.select_related("experiment")[:8],
+        "recent_jobs": TrainingJob.objects.select_related("experiment").order_by("-created_at")[:8],
     }
     return render(request, "core/experiment_evaluation.html", context)
