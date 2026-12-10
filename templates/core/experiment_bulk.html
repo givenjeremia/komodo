@@ -68,14 +68,9 @@
           <div class="form-text">Sistem akan membuat kombinasi iterasi dari 1 sampai maksimum ini.</div>
         </div>
         <div class="col-md-4">
-          <label class="form-label fw-semibold" for="bulk-test-size">Test size</label>
-          <input class="form-control form-control-solid" type="number" id="bulk-test-size" name="test_size" min="0.1" max="0.5" step="0.05" value="{{ test_size }}" required>
-          <div class="form-text">Porsi data untuk pengujian.</div>
-        </div>
-        <div class="col-md-4">
           <label class="form-label fw-semibold" for="bulk-cv-folds">Jumlah Fold Cross-Validation</label>
           <input class="form-control form-control-solid" type="number" id="bulk-cv-folds" name="cv_folds" min="2" max="20" value="{{ cv_folds }}" required>
-          <div class="form-text">K-Fold dengan shuffle dan random state yang sama.</div>
+          <div class="form-text">StratifiedKFold dengan shuffle; target regresi dikelompokkan ke bin kuantil.</div>
         </div>
         <div class="col-md-4">
           <label class="form-label fw-semibold" for="bulk-random-state">Random state</label>
@@ -94,11 +89,11 @@
 {% if preview %}
 <div class="card">
   <div class="card-header border-0 pt-5 d-flex flex-wrap align-items-center justify-content-between gap-3">
-    <div><h2 class="card-title fw-bold mb-1">Pratinjau Training</h2><div class="text-gray-600 fs-7">{{ combination_count }} kombinasi · Dataset: {{ selected_dataset_obj.name }} · Target: {{ selected_target }} · Fitur: {{ selected_features|join:", " }}</div><div class="text-gray-600 fs-7 mt-1">Test size {{ test_size }} · {{ cv_folds }}-Fold K-Fold · Random state {{ random_state }}</div></div>
+    <div><h2 class="card-title fw-bold mb-1">Pratinjau Training</h2><div class="text-gray-600 fs-7">{{ combination_count }} kombinasi · Dataset: {{ selected_dataset_obj.name }} · Target: {{ selected_target }} · Fitur: {{ selected_features|join:", " }}</div><div class="text-gray-600 fs-7 mt-1">{{ cv_folds }}-Fold StratifiedKFold · Random state {{ random_state }}</div></div>
     {% if can_create %}<button class="btn btn-success" id="bulk-create-button" type="submit" form="bulk-experiment-form" name="action" value="create" onclick="return confirm('Buat batch {{ combination_count }} eksperimen dan masukkan seluruh job ke antrean training?');">Buat & Antrekan Training</button>{% endif %}
   </div>
   <div class="card-body pt-0">
-    <div class="alert alert-warning mb-5">Setiap baris menjalankan satu konfigurasi. Perkiraan fit mencakup evaluasi KMA × jumlah fold, belum termasuk baseline dan pengujian akhir.{% if preview_truncated %} Tabel ini menampilkan 100 kombinasi pertama; saat dikonfirmasi, semua {{ combination_count }} kombinasi diproses.{% endif %}</div>
+    <div class="alert alert-warning mb-5">Setiap baris menjalankan satu konfigurasi. Perkiraan fit mencakup evaluasi KMA × jumlah fold serta evaluasi baseline dan optimized dengan prediksi out-of-fold.{% if preview_truncated %} Tabel ini menampilkan 100 kombinasi pertama; saat dikonfirmasi, semua {{ combination_count }} kombinasi diproses.{% endif %}</div>
     <div class="table-responsive"><table class="table align-middle table-row-dashed fs-6 gy-3">
       <thead><tr class="text-gray-500 fw-bold fs-7 text-uppercase"><th>#</th><th>Metode</th><th>Populasi</th><th>Iterasi</th><th>Perkiraan fit CV</th></tr></thead>
       <tbody>{% for item in preview %}<tr><td>{{ forloop.counter }}</td><td class="fw-semibold">{{ item.model_label }}</td><td>{{ item.population }}</td><td>{{ item.iterations }}</td><td>{{ item.estimated_cv_fits }}</td></tr>{% endfor %}</tbody>

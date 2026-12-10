@@ -50,7 +50,6 @@ class MLExperiment(models.Model):
     model_type = models.CharField(max_length=40, choices=MODEL_CHOICES)
     target_column = models.CharField(max_length=150)
     feature_columns = models.JSONField(default=list)
-    test_size = models.FloatField(default=0.2)
     cv_folds = models.PositiveSmallIntegerField(default=3)
     population_size = models.PositiveSmallIntegerField(default=20)
     iterations = models.PositiveSmallIntegerField(default=30)

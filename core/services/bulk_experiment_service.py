@@ -53,7 +53,6 @@ def process_next_bulk_experiment_chunk(batch_size=500):
                     feature_columns=config["features"],
                     population_size=population,
                     iterations=iterations,
-                    test_size=config["test_size"],
                     cv_folds=config["cv_folds"],
                     random_state=config["random_state"],
                     created_by=batch.created_by,

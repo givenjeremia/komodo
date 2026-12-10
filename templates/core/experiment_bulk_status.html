@@ -38,5 +38,5 @@
   </div>
 </div>
 
-<div class="card"><div class="card-body d-flex flex-wrap gap-8"><div><div class="text-gray-500 fw-semibold">Dataset</div><div class="fw-bold">{{ batch.dataset.name }}</div></div><div><div class="text-gray-500 fw-semibold">Metode dipilih</div><div class="fw-bold">{{ batch.config.models|length }}</div></div><div><div class="text-gray-500 fw-semibold">Fold K-Fold</div><div class="fw-bold">{{ batch.config.cv_folds }}</div></div><div><div class="text-gray-500 fw-semibold">Random state</div><div class="fw-bold">{{ batch.config.random_state }}</div></div></div></div>
+<div class="card"><div class="card-body d-flex flex-wrap gap-8"><div><div class="text-gray-500 fw-semibold">Dataset</div><div class="fw-bold">{{ batch.dataset.name }}</div></div><div><div class="text-gray-500 fw-semibold">Metode dipilih</div><div class="fw-bold">{{ batch.config.models|length }}</div></div><div><div class="text-gray-500 fw-semibold">Fold StratifiedKFold</div><div class="fw-bold">{{ batch.config.cv_folds }}</div></div><div><div class="text-gray-500 fw-semibold">Random state</div><div class="fw-bold">{{ batch.config.random_state }}</div></div></div></div>
 {% endblock %}

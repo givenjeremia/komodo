@@ -6,12 +6,15 @@ from django.conf import settings
 from django.core.files import File
 from django.db import transaction
 from django.utils import timezone
-from sklearn.model_selection import train_test_split, KFold, cross_val_score
+from sklearn.model_selection import StratifiedKFold, cross_val_score, cross_val_predict
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 from .dataset_service import read_dataset
 from .model_registry import MODEL_REGISTRY, bounds_for_space, decode_parameters
 from .kma import KomodoMlipir
+from .device_backend import worker_device, torch_device
+from .gpu_estimators import TorchLinearRegressor
+from .cuml_backend import available as cuml_available, make_estimator as make_cuml_estimator
 from ..models import  MLExperiment, ModelVersion, TrainingJob, ExperimentRun,OptimizationIteration, OptimizationCandidate, PredictionResult
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
@@ -22,6 +25,12 @@ def build_pipeline(model_type, params, X):
 
     spec = MODEL_REGISTRY[model_type]
     model_class = spec["class"]
+    device = worker_device()
+    use_cuml = device == "cuda" and cuml_available()
+    gpu_supported = (
+        device in ("cuda", "mps") and torch_device() == device
+        and model_type in ("linear", "polynomial", "ridge")
+    )
     numeric = X.select_dtypes(include=["number", "bool"]).columns.tolist()
     # Dataset diasumsikan berisi fitur numerik saja.
     transformers = []
@@ -43,15 +52,28 @@ def build_pipeline(model_type, params, X):
     steps = [("preprocessor", preprocessor)]
     if spec.get("polynomial"):
         degree = estimator_params.pop("degree")
+        estimator = (
+            make_cuml_estimator("linear", {"fit_intercept": True})
+            if use_cuml else TorchLinearRegressor(device="auto") if gpu_supported else model_class()
+        )
         steps += [
             ("polynomial", PolynomialFeatures(degree=degree, include_bias=False)),
-            ("model", model_class()),
+            ("model", estimator),
         ]
     else:
-        if model_type == "random_forest":
+        if model_type == "random_forest" and not use_cuml:
             estimator_params["random_state"] = 42
             estimator_params["n_jobs"] = -1
-        steps.append(("model", model_class(**estimator_params)))
+        if use_cuml:
+            estimator_params.setdefault("random_state", 42)
+            estimator = make_cuml_estimator(model_type, estimator_params)
+        elif gpu_supported and model_type == "ridge":
+            estimator = TorchLinearRegressor(alpha=estimator_params["alpha"], device="auto")
+        elif gpu_supported and model_type == "linear":
+            estimator = TorchLinearRegressor(fit_intercept=estimator_params["fit_intercept"], device="auto")
+        else:
+            estimator = model_class(**estimator_params)
+        steps.append(("model", estimator))
     return Pipeline(steps)
 
 
@@ -117,25 +139,42 @@ def train_experiment(job_id):
             y = pd.to_numeric(y, errors="coerce")
             valid = y.notna()
             X, y = X.loc[valid], y.loc[valid]
-        if len(X) < max(10, exp.cv_folds + 2):
-            raise ValueError("Dataset terlalu kecil untuk train/test dan cross-validation.")
+        if len(X) < max(10, exp.cv_folds * 2):
+            raise ValueError("Dataset terlalu kecil untuk Stratified K-Fold.")
 
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=exp.test_size, random_state=exp.random_state
-        )
+        # StratifiedKFold membutuhkan label kelas. Untuk target regresi,
+        # kelompokkan target numerik ke dalam bin kuantil untuk stratifikasi.
+        strata_count = min(10, len(X) // exp.cv_folds)
+        try:
+            y_strata = pd.qcut(y, q=strata_count, labels=False, duplicates="drop")
+        except ValueError as exc:
+            raise ValueError("Nilai target tidak cukup bervariasi untuk stratifikasi.") from exc
+        if y_strata.nunique() < 2 or y_strata.value_counts().min() < exp.cv_folds:
+            raise ValueError("Distribusi target tidak memungkinkan Stratified K-Fold dengan jumlah fold ini.")
+        cv = StratifiedKFold(n_splits=exp.cv_folds, shuffle=True, random_state=exp.random_state)
+        compute_device = worker_device()
         run.dataset_metadata = {
             "dataset_id": exp.dataset_id, "dataset_name": exp.dataset.name,
             "total_rows": int(len(data)), "feature_columns": exp.feature_columns,
             "target_column": exp.target_column,
         }
         run.split_metadata = {
-            "test_size": exp.test_size,
-            "train_rows": int(len(X_train)),
-            "test_rows": int(len(X_test)),
+            "train_rows_per_fold": int(len(X) - np.ceil(len(X) / exp.cv_folds)),
+            "test_rows_per_fold": int(np.ceil(len(X) / exp.cv_folds)),
+            "out_of_fold_rows": int(len(X)),
             "cv_folds": int(exp.cv_folds),
             "random_state": int(exp.random_state),
-            "split_strategy": "train_test_split",
-            "cv_strategy": "KFold",
+            "split_strategy": "StratifiedKFold",
+            "cv_strategy": "StratifiedKFold",
+            "stratification": "target quantile bins (regression)",
+            "compute_device": compute_device,
+            "gpu_accelerated_models": (
+                ["linear", "polynomial", "ridge", "svr", "random_forest"]
+                if compute_device == "cuda" and cuml_available()
+                else ["linear", "polynomial", "ridge"]
+                if compute_device in ("cuda", "mps") and torch_device() == compute_device
+                else []
+            ),
             "cv_shuffle": True,
             "cv_random_state": int(exp.random_state),
             "cv_scoring": "neg_root_mean_squared_error",
@@ -163,14 +202,16 @@ def train_experiment(job_id):
             "svr": {"C": 1.0, "kernel": "rbf", "epsilon": 0.1},
             "random_forest": {"n_estimators": 100, "max_depth": None},
         }[exp.model_type]
-        baseline_pipe = build_pipeline(exp.model_type, baseline_params, X_train)
-        baseline_pipe.fit(X_train, y_train)
-        baseline_predictions = baseline_pipe.predict(X_test)
+        baseline_pipe = build_pipeline(exp.model_type, baseline_params, X)
+        baseline_predictions = cross_val_predict(
+            baseline_pipe, X, y, cv=cv.split(X, y_strata), n_jobs=1,
+        )
         baseline_metrics = _metrics(
-            y_test, baseline_predictions, len(X_train), len(X_test), baseline_params,
+            y, baseline_predictions, int(len(X) - np.ceil(len(X) / exp.cv_folds)),
+            int(np.ceil(len(X) / exp.cv_folds)), baseline_params,
             "baseline", time.time() - baseline_started,
         )
-        _save_predictions(run, "baseline", y_test, baseline_predictions)
+        _save_predictions(run, "baseline", y, baseline_predictions)
         run.baseline_parameters = baseline_params
         run.baseline_metrics = baseline_metrics
         run.save(update_fields=["baseline_parameters", "baseline_metrics"])
@@ -178,7 +219,6 @@ def train_experiment(job_id):
         # B. Optimasi KMA. Setiap evaluasi kandidat disimpan ke tabel database.
         spec = MODEL_REGISTRY[exp.model_type]
         bounds = bounds_for_space(spec["space"])
-        cv = KFold(n_splits=exp.cv_folds, shuffle=True, random_state=exp.random_state)
         candidate_sequence = 0
         best_so_far = float("inf")
 
@@ -209,14 +249,14 @@ def train_experiment(job_id):
                     pipe = build_pipeline(
                         exp.model_type,
                         params,
-                        X_train,
+                        X,
                     )
 
                     scores = cross_val_score(
                         pipe,
-                        X_train,
-                        y_train,
-                        cv=cv,
+                        X,
+                        y,
+                        cv=cv.split(X, y_strata),
                         scoring="neg_root_mean_squared_error",
                         n_jobs=1,
                         error_score="raise",
@@ -291,16 +331,19 @@ def train_experiment(job_id):
             raise ValueError("Seluruh kandidat KMA gagal dievaluasi. Periksa dataset dan ruang hiperparameter.")
         best_params = decode_parameters(best_vector, spec["space"])
 
-        # C. Fit final optimized model dan evaluasi pada test set yang sama.
+        # C. Evaluasi optimized dengan prediksi out-of-fold, lalu fit artifact pada seluruh data.
         job.message = "Training model dengan best parameter dan evaluasi akhir"
         job.progress = 80
         job.save(update_fields=["message", "progress"])
         optimized_started = time.time()
-        final_pipeline = build_pipeline(exp.model_type, best_params, X_train)
-        final_pipeline.fit(X_train, y_train)
-        optimized_predictions = final_pipeline.predict(X_test)
+        final_pipeline = build_pipeline(exp.model_type, best_params, X)
+        optimized_predictions = cross_val_predict(
+            final_pipeline, X, y, cv=cv.split(X, y_strata), n_jobs=1,
+        )
         optimized_metrics = _metrics(
-            y_test, optimized_predictions, len(X_train), len(X_test),
+            y, optimized_predictions,
+            int(len(X) - np.ceil(len(X) / exp.cv_folds)),
+            int(np.ceil(len(X) / exp.cv_folds)),
             best_params, "optimized", time.time() - optimized_started,
         )
         optimized_metrics.update({
@@ -316,7 +359,8 @@ def train_experiment(job_id):
             "unique_configurations_evaluated": int(len(fitness_cache)),
             "fitness_cache_hits": int(candidate_sequence - len(fitness_cache)),
         })
-        _save_predictions(run, "optimized", y_test, optimized_predictions)
+        _save_predictions(run, "optimized", y, optimized_predictions)
+        final_pipeline.fit(X, y)
 
         base_rmse = baseline_metrics["rmse"]
         opt_rmse = optimized_metrics["rmse"]

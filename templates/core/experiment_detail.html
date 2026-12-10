@@ -22,8 +22,8 @@
     <table>
       <thead><tr><th>Parameter</th><th>Nilai</th><th>Parameter</th><th>Nilai</th></tr></thead>
       <tbody>
-        <tr><th>Random State</th><td>{{ experiment.random_state }}</td><th>Train/Test Split</th><td>{{ experiment.test_size|floatformat:2 }}</td></tr>
-        <tr><th>Cross-Validation</th><td>{{ experiment.cv_folds }}-Fold K-Fold</td><th>Scoring CV</th><td>Neg. Root Mean Squared Error</td></tr>
+        <tr><th>Random State</th><td>{{ experiment.random_state }}</td><th>Strategi Evaluasi</th><td>{{ experiment.cv_folds }}-Fold StratifiedKFold</td></tr>
+        <tr><th>Cross-Validation</th><td>{{ experiment.cv_folds }}-Fold StratifiedKFold</td><th>Scoring CV</th><td>Neg. Root Mean Squared Error</td></tr>
         <tr><th>Ukuran Populasi KMA</th><td>{{ experiment.population_size }}</td><th>Iterasi KMA</th><td>{{ experiment.iterations }}</td></tr>
         <tr><th>Fitness KMA</th><td>Mean CV RMSE (minimasi)</td><th>Seed KMA</th><td>{{ experiment.random_state }}</td></tr>
       </tbody>
@@ -42,7 +42,7 @@
 {% if run_details %}
 <div class="card">
   <h2>Riwayat Run Eksperimen</h2>
-  <p class="muted">Setiap kali job dijalankan, sistem membuat run baru. Baseline, seluruh kandidat KMA, riwayat iterasi, prediksi testing, dan hasil optimized disimpan permanen di database.</p>
+    <p class="muted">Setiap kali job dijalankan, sistem membuat run baru. Baseline, seluruh kandidat KMA, riwayat iterasi, prediksi out-of-fold, dan hasil optimized disimpan permanen di database.</p>
   {% for item in run_details %}
   {% with r=item.run %}
   <div class="card" style="margin-top:16px">
@@ -54,9 +54,10 @@
       <table>
         <thead><tr><th>Parameter</th><th>Nilai</th><th>Parameter</th><th>Nilai</th></tr></thead>
         <tbody>
-          <tr><th>Random State</th><td>{{ r.random_state }}</td><th>Train/Test</th><td>{{ r.split_metadata.test_size|default:experiment.test_size|floatformat:2 }}</td></tr>
-          <tr><th>Data Training</th><td>{{ r.split_metadata.train_rows|default:"-" }} baris</td><th>Data Testing</th><td>{{ r.split_metadata.test_rows|default:"-" }} baris</td></tr>
-          <tr><th>Cross-Validation</th><td>{{ r.split_metadata.cv_folds|default:experiment.cv_folds }}-Fold {{ r.split_metadata.cv_strategy|default:"KFold" }}</td><th>CV Shuffle</th><td>{{ r.split_metadata.cv_shuffle|yesno:"Ya,Tidak,-" }}</td></tr>
+          <tr><th>Random State</th><td>{{ r.random_state }}</td><th>Strategi Evaluasi</th><td>{{ r.split_metadata.split_strategy|default:"StratifiedKFold" }}</td></tr>
+          <tr><th>Perangkat Training</th><td>{{ r.split_metadata.compute_device|default:"cpu" }}</td><th>Model di GPU</th><td>{{ r.split_metadata.gpu_accelerated_models|join:", "|default:"Tidak ada; CPU fallback" }}</td></tr>
+          <tr><th>Data per Fold</th><td>Train {{ r.split_metadata.train_rows_per_fold|default:"-" }} baris</td><th>Uji Out-of-Fold</th><td>{{ r.split_metadata.out_of_fold_rows|default:"-" }} baris</td></tr>
+          <tr><th>Cross-Validation</th><td>{{ r.split_metadata.cv_folds|default:experiment.cv_folds }}-Fold {{ r.split_metadata.cv_strategy|default:"StratifiedKFold" }}</td><th>CV Shuffle</th><td>{{ r.split_metadata.cv_shuffle|yesno:"Ya,Tidak,-" }}</td></tr>
           <tr><th>CV Random State</th><td>{{ r.split_metadata.cv_random_state|default:r.random_state }}</td><th>Scoring</th><td>{{ r.split_metadata.cv_scoring|default:"neg_root_mean_squared_error" }}</td></tr>
           <tr><th>Populasi KMA</th><td>{{ r.split_metadata.kma.population_size|default:experiment.population_size }}</td><th>Iterasi KMA</th><td>{{ r.split_metadata.kma.iterations|default:experiment.iterations }}</td></tr>
           <tr><th>Dimensi Pencarian</th><td>{{ r.split_metadata.kma.dimensions|default:"-" }}</td><th>Fitness</th><td>{{ r.split_metadata.fitness_metric|default:"Mean CV RMSE" }}</td></tr>
@@ -68,8 +69,8 @@
     {% endif %}
     <details style="margin:10px 0">
       <summary><b>Detail metodologi evaluasi</b></summary>
-      <p>Baseline dan model hasil optimasi dievaluasi menggunakan pembagian data training/testing yang sama. KMA mencari hiperparameter dengan objective berupa rata-rata RMSE dari {{ r.split_metadata.cv_folds|default:experiment.cv_folds }} fold cross-validation pada data training. Data testing tidak digunakan sebagai fitness KMA.</p>
-      <p>Random state {{ r.random_state }} digunakan untuk pembagian train/test, pengacakan fold K-Fold, dan inisialisasi generator acak KMA pada implementasi ini.</p>
+      <p>Baseline dan model hasil optimasi dievaluasi dengan prediksi out-of-fold menggunakan {{ r.split_metadata.cv_folds|default:experiment.cv_folds }}-Fold StratifiedKFold. Untuk target regresi, nilai target dikelompokkan ke bin kuantil agar distribusinya terjaga di setiap fold. KMA mencari hiperparameter dengan rata-rata RMSE dari fold yang sama.</p>
+      <p>Random state {{ r.random_state }} digunakan untuk pengacakan fold dan inisialisasi generator acak KMA.</p>
     </details>
 
     {% if r.status == "completed" %}

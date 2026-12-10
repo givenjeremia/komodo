@@ -264,7 +264,6 @@ def experiment_bulk(request):
     selected_features = request.POST.getlist("feature_columns") if request.method == "POST" else []
     max_population = request.POST.get("max_population", "10") if request.method == "POST" else "10"
     max_iterations = request.POST.get("max_iterations", "5") if request.method == "POST" else "5"
-    test_size = request.POST.get("test_size", "0.2") if request.method == "POST" else "0.2"
     cv_folds = request.POST.get("cv_folds", "3") if request.method == "POST" else "3"
     random_state = request.POST.get("random_state", "42") if request.method == "POST" else "42"
     selected_dataset_obj = None
@@ -312,14 +311,6 @@ def experiment_bulk(request):
             errors.append("Maksimum iterasi harus antara 1 dan 100.")
 
         try:
-            test_size_value = float(test_size)
-            if not 0.1 <= test_size_value <= 0.5:
-                raise ValueError
-        except (TypeError, ValueError):
-            test_size_value = None
-            errors.append("Test size harus antara 0,1 dan 0,5.")
-
-        try:
             cv_folds_value = int(cv_folds)
             if not 2 <= cv_folds_value <= 20:
                 raise ValueError
@@ -342,7 +333,6 @@ def experiment_bulk(request):
             "features": selected_features,
             "max_population": max_population_value,
             "max_iterations": max_iterations_value,
-            "test_size": test_size_value,
             "cv_folds": cv_folds_value,
             "random_state": random_state_value,
         }
@@ -405,7 +395,6 @@ def experiment_bulk(request):
         "selected_features": selected_features,
         "max_population": max_population,
         "max_iterations": max_iterations,
-        "test_size": test_size,
         "cv_folds": cv_folds,
         "random_state": random_state,
         "can_create": bool(preview) and not errors and not deletion_active,

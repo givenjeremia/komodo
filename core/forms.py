@@ -12,7 +12,7 @@ class ExperimentForm(forms.ModelForm):
     class Meta:
         model = MLExperiment
         fields = ["name", "dataset", "model_type", "target_column", "feature_columns",
-                  "test_size", "cv_folds", "population_size", "iterations", "random_state"]
+                  "cv_folds", "population_size", "iterations", "random_state"]
         widgets = {
             "dataset": forms.Select(attrs={"class": "form-select"}),
             "model_type": forms.Select(attrs={"class": "form-select"}),
