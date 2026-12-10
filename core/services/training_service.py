@@ -2,7 +2,6 @@ import json, time, os
 import numpy as np
 import pandas as pd
 import joblib
-
 from django.conf import settings
 from django.core.files import File
 from django.db import transaction
@@ -13,37 +12,31 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from .dataset_service import read_dataset
 from .model_registry import MODEL_REGISTRY, bounds_for_space, decode_parameters
 from .kma import KomodoMlipir
-from ..models import (
-    MLExperiment, ModelVersion, TrainingJob, ExperimentRun,
-    OptimizationIteration, OptimizationCandidate, PredictionResult,
-)
-
+from ..models import  MLExperiment, ModelVersion, TrainingJob, ExperimentRun,OptimizationIteration, OptimizationCandidate, PredictionResult
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, MinMaxScaler, PolynomialFeatures
 
 def build_pipeline(model_type, params, X):
-    """Bangun preprocessing + estimator untuk salah satu dari lima model."""
-    from sklearn.compose import ColumnTransformer
-    from sklearn.impute import SimpleImputer
-    from sklearn.pipeline import Pipeline
-    from sklearn.preprocessing import OneHotEncoder, StandardScaler, PolynomialFeatures
 
     spec = MODEL_REGISTRY[model_type]
     model_class = spec["class"]
     numeric = X.select_dtypes(include=["number", "bool"]).columns.tolist()
-    categorical = [c for c in X.columns if c not in numeric]
+    # Dataset diasumsikan berisi fitur numerik saja.
     transformers = []
-    needs_scaling = model_type in ("ridge", "svr")
-
     if numeric:
         numeric_steps = [("imputer", SimpleImputer(strategy="median"))]
-        if needs_scaling:
-            numeric_steps.append(("scaler", StandardScaler()))
+        numeric_steps.append(("scaler", MinMaxScaler()))
         transformers.append(("num", Pipeline(numeric_steps), numeric))
-    if categorical:
-        categorical_steps = [
-            ("imputer", SimpleImputer(strategy="most_frequent")),
-            ("onehot", OneHotEncoder(handle_unknown="ignore")),
-        ]
-        transformers.append(("cat", Pipeline(categorical_steps), categorical))
+    # Jika nanti ada fitur non-numerik, aktifkan kembali blok ini:
+    # categorical = [c for c in X.columns if c not in numeric]
+    # if categorical:
+    #     categorical_steps = [
+    #         ("imputer", SimpleImputer(strategy="most_frequent")),
+    #         ("onehot", OneHotEncoder(handle_unknown="ignore")),
+    #     ]
+    #     transformers.append(("cat", Pipeline(categorical_steps), categorical))
 
     preprocessor = ColumnTransformer(transformers, remainder="drop")
     estimator_params = dict(params)
@@ -196,9 +189,7 @@ def train_experiment(job_id):
 
         def objective(vector, iteration=0, sequence=0, phase="initial"):
             nonlocal candidate_sequence, best_so_far
-
             params = decode_parameters(vector, spec["space"])
-
             # Parameter yang tidak relevan untuk kernel SVR sudah dibuang
             # oleh decode_parameters(), sehingga cache key mewakili model
             # yang benar-benar akan dilatih.
@@ -267,6 +258,7 @@ def train_experiment(job_id):
 
             return float(fitness)
 
+        # Snapsot ke DB
         def persist_iteration(iteration, population, fitness_values):
             snapshot = []
             for vector, fitness in zip(population, fitness_values):
@@ -290,6 +282,7 @@ def train_experiment(job_id):
         job.save(update_fields=["message", "progress"])
         optimization_started = time.time()
         optimizer = KomodoMlipir(exp.population_size, exp.iterations, exp.random_state)
+        print(bounds)
         best_vector, best_fitness, history = optimizer.optimize(
             objective, bounds, observer=persist_iteration
         )

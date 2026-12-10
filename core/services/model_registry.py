@@ -61,81 +61,50 @@ MODEL_REGISTRY = {
 
 
 def decode_parameters(vector, space):
-
     if len(vector) != len(space):
-        raise ValueError(
-            f"Dimensi vector ({len(vector)}) tidak sesuai "
-            f"dengan search space ({len(space)})."
-        )
-
+        raise ValueError(f"Dimensi vector ({len(vector)}) tidak sesuai dengan search space ({len(space)}).")
     params = {}
 
     for value, spec in zip(vector, space):
-
         name, kind, low, high = spec
-
         value = float(value)
-
         if not math.isfinite(value):
-            raise ValueError(
-                f"Nilai parameter {name} tidak valid."
-            )
+            raise ValueError(f"Nilai parameter {name} tidak valid." )
 
         # Integer parameter
         if kind == "int":
-
             value = min(max(value, low), high)
-
             params[name] = int(round(value))
 
         # Continuous parameter
         elif kind == "float":
-
             value = min(max(value, low), high)
-
             params[name] = float(value)
 
         # Logarithmic parameter
         elif kind == "log":
-
             if low <= 0 or high <= 0 or low > high:
                 raise ValueError(
                     f"Batas log parameter {name} tidak valid."
                 )
 
-            log_value = min(
-                max(value, math.log(low)),
-                math.log(high)
-            )
-
+            log_value = min(max(value, math.log(low)),math.log(high))
             params[name] = float(math.exp(log_value))
 
         # Categorical / Boolean parameter
         elif kind == "choice":
-
             if not low:
-                raise ValueError(
-                    f"Pilihan parameter {name} kosong."
-                )
+                raise ValueError( f"Pilihan parameter {name} kosong.")
 
             index = int(round(value))
-
-            index = max(
-                0,
-                min(index, len(low) - 1)
-            )
-
+            index = max(0,min(index, len(low) - 1))
             params[name] = low[index]
 
         else:
-
-            raise ValueError(
-                f"Jenis parameter tidak dikenal: {kind}"
-            )
+            raise ValueError(f"Jenis parameter tidak dikenal: {kind}")
 
     # SVR kernel-specific parameters
     if "kernel" in params:
-
         kernel = params["kernel"]
 
         # Degree hanya digunakan oleh polynomial kernel
@@ -154,44 +123,27 @@ def decode_parameters(vector, space):
 
 
 def bounds_for_space(space):
-    """
-    Menghasilkan batas bawah dan atas untuk
-    setiap dimensi posisi kontinu KMA.
-    """
-
+    """  Menghasilkan batas bawah dan atas untuk setiap dimensi posisi kontinu KMA. """
     bounds = []
-
     for name, kind, low, high in space:
-
         if kind == "choice":
-
             if not low:
-                raise ValueError(
-                    f"Pilihan parameter {name} kosong."
-                )
-
+                raise ValueError(f"Pilihan parameter {name} kosong.")
             bounds.append((
                 0.0,
                 float(len(low) - 1)
             ))
-
         elif kind == "log":
-
             if low <= 0 or high <= 0 or low > high:
-                raise ValueError(
-                    f"Batas log parameter {name} tidak valid."
-                )
-
+                raise ValueError(f"Batas log parameter {name} tidak valid.")
             bounds.append((
                 math.log(float(low)),
                 math.log(float(high))
             ))
-
         else:
 
             if low > high:
-                raise ValueError(
-                    f"Batas parameter {name} tidak valid."
+                raise ValueError(f"Batas parameter {name} tidak valid."
                 )
 
             bounds.append((
