@@ -1,11 +1,13 @@
 
 services:
   web:
-    build: .
-    container_name: komodo_web
-    dockerfile: Dockerfile
-    additional_contexts:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      additional_contexts:
         wheelhouse: /opt/komodo-wheelhouse
+
+    container_name: komodo_web
     restart: unless-stopped
 
     extra_hosts:
@@ -36,8 +38,12 @@ services:
   worker:
     build:
       context: .
+      dockerfile: Dockerfile
       args:
         REQUIREMENTS_FILE: requirements-remote-gpu.txt
+      additional_contexts:
+        wheelhouse: /opt/komodo-wheelhouse
+
     container_name: komodo_worker
     restart: unless-stopped
     init: true
@@ -51,7 +57,7 @@ services:
 
     environment:
       KMA_WORKER_POLL_SECONDS: "3"
-      KMA_WORKER_MAX_CONCURRENT: "${KMA_WORKER_MAX_CONCURRENT:-1}"
+      KMA_WORKER_MAX_CONCURRENT: "2"
       REMOTE_GPU_ENABLED: "1"
       REMOTE_GPU_HOST: "117.55.199.81"
       REMOTE_GPU_PORT: "20001"
