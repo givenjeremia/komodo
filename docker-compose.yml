@@ -31,7 +31,10 @@ services:
     cpus: 1.0
 
   worker:
-    build: .
+    build:
+      context: .
+      args:
+        REQUIREMENTS_FILE: requirements-remote-gpu.txt
     container_name: komodo_worker
     restart: unless-stopped
     init: true
@@ -45,16 +48,18 @@ services:
 
     environment:
       KMA_WORKER_POLL_SECONDS: "3"
-      KMA_WORKER_MAX_CONCURRENT: "2"
+      KMA_WORKER_MAX_CONCURRENT: "${KMA_WORKER_MAX_CONCURRENT:-1}"
+      REMOTE_GPU_ENABLED: "${REMOTE_GPU_ENABLED:-0}"
+      REMOTE_GPU_HOST: "${REMOTE_GPU_HOST:-}"
+      REMOTE_GPU_PORT: "${REMOTE_GPU_PORT:-43211}"
       OMP_NUM_THREADS: "1"
       MKL_NUM_THREADS: "1"
       OPENBLAS_NUM_THREADS: "1"
       NUMEXPR_NUM_THREADS: "1"
 
     command:
-      - python
-      - manage.py
-      - run_training_worker
+      - sh
+      - /app/scripts/run_training_worker.sh
 
     mem_limit: 6g
     cpus: 1.5

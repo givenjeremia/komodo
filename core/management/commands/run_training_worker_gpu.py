@@ -26,6 +26,7 @@ class Command(TrainingWorkerCommand):
         # Let PyTorch route any other unsupported MPS operators to CPU.
         os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
         device = worker_device()
+        print(device)
         if device is None:
             self.stderr.write(self.style.WARNING(
                 "PyTorch belum terpasang; training akan memakai scikit-learn di CPU. Pasang dependensi dengan: pip install -r requirements-gpu.txt"

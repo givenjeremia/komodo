@@ -57,6 +57,32 @@ python manage.py run_training_worker --once
 
 Worker sebaiknya dijalankan sebagai service systemd/Supervisor di server. Jalankan satu worker dahulu. Bila ingin beberapa worker, PostgreSQL `skip_locked` mencegah dua worker mengunci job pending yang sama. Untuk production, tambahkan mekanisme pemulihan job stale (worker mati ketika status sudah running), logging, retry policy, batas ukuran upload, dan otorisasi akses.
 
+### Memakai GPU Hostinger terpisah lewat Chidori
+
+Kode aplikasi, database, dan dataset tetap berada di VPS. Chidori meneruskan operasi CUDA dari proses worker VPS ke server GPU; server GPU tidak perlu menyimpan proyek ini. Pasang `chidori-gpu` di server GPU, pastikan driver NVIDIA, CUDA Toolkit (`nvcc`), `gcc`, dan `libzstd-dev` tersedia, lalu jalankan:
+
+```bash
+chidori serve --port 43211
+```
+
+Batasi firewall port `43211` agar hanya menerima koneksi dari IP VPS. Di VPS, isi `.env`:
+
+```env
+REMOTE_GPU_ENABLED=1
+REMOTE_GPU_HOST=IP_ATAU_HOST_GPU
+REMOTE_GPU_PORT=43211
+KMA_WORKER_MAX_CONCURRENT=1
+```
+
+Lalu build ulang dan jalankan worker:
+
+```bash
+docker compose up -d --build worker
+docker compose logs -f worker
+```
+
+Image worker memasang `chidori-gpu` dan build PyTorch CUDA 12.6, lalu menjalankan perintah Django melalui klien Chidori. Worker gagal mulai jika GPU jarak jauh tidak terdeteksi. Pada implementasi saat ini Linear, Polynomial, dan Ridge menggunakan estimator PyTorch yang bisa memakai GPU. SVR dan Random Forest tetap memakai scikit-learn di CPU kecuali backend cuML yang kompatibel tersedia. Chidori adalah dependensi proprietary; tinjau lisensi dan dokumentasinya sebelum penggunaan production.
+
 ## API
 Semua endpoint API memerlukan autentikasi karena DRF default `IsAuthenticated`.
 

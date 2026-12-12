@@ -6,15 +6,21 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
+ARG REQUIREMENTS_FILE=requirements.txt
+ARG PYTORCH_CUDA_INDEX_URL=https://download.pytorch.org/whl/cu126
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
+COPY requirements*.txt ./
 
 RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -r requirements.txt \
+    && if [ "${REQUIREMENTS_FILE}" = "requirements-remote-gpu.txt" ]; then \
+         pip install --no-cache-dir --index-url "${PYTORCH_CUDA_INDEX_URL}" torch; \
+       fi \
+    && pip install --no-cache-dir -r ${REQUIREMENTS_FILE} \
     && pip install --no-cache-dir gunicorn
 
 COPY . .
