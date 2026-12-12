@@ -16,12 +16,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY requirements*.txt ./
 
-RUN pip install --no-cache-dir --upgrade pip \
-    && if [ "${REQUIREMENTS_FILE}" = "requirements-remote-gpu.txt" ]; then \
-         pip install --no-cache-dir --index-url "${PYTORCH_CUDA_INDEX_URL}" torch; \
-       fi \
-    && pip install --no-cache-dir -r ${REQUIREMENTS_FILE} \
-    && pip install --no-cache-dir gunicorn
+RUN pip install -r requirements.txt
+
+# RUN pip install --no-cache-dir --upgrade pip \
+#     && if [ "${REQUIREMENTS_FILE}" = "requirements-remote-gpu.txt" ]; then \
+#          pip install --no-cache-dir --index-url "${PYTORCH_CUDA_INDEX_URL}" torch; \
+#        fi \
+#     && pip install --no-cache-dir -r ${REQUIREMENTS_FILE} \
+#     && pip install --no-cache-dir gunicorn
 
 COPY . .
 
