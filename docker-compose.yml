@@ -39,8 +39,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      args:
-        REQUIREMENTS_FILE: requirements-remote-gpu.txt
       additional_contexts:
         wheelhouse: /opt/komodo-wheelhouse
 
