@@ -231,6 +231,22 @@ jobs:
 
           echo "WORKER CONTAINER STARTED SUCCESSFULLY"
 
+                    # --------------------------------------
+          # 11. REMOTE GPU HEALTH CHECK
+          # --------------------------------------
+          echo ""
+          echo "=== 11. REMOTE GPU HEALTH CHECK ==="
+
+          docker compose exec -T worker \
+            chidori run \
+              --verbose \
+              --server 117.55.199.81:20001 \
+              --optimize training \
+              python manage.py test_remote_gpu
+
+          echo ""
+          echo "REMOTE GPU TEST PASSED"
+
           # --------------------------------------
           # 11. HTTP HEALTH CHECK
           # --------------------------------------
