@@ -1,9 +1,7 @@
-
 # syntax=docker/dockerfile:1
 
 FROM python:3.14-slim
 
-# Environment
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV PIP_NO_CACHE_DIR=1
@@ -11,7 +9,6 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app
 
-# System dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     g++ \
@@ -21,22 +18,23 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy requirements
 COPY requirements.txt .
 
-# 1. Install dependencies dari PyPI
-RUN pip install -r requirements.txt
+# Tahap 1: Install semua dependency kecuali torch dan chidori-gpu
+RUN grep -viE '^[[:space:]]*(torch|chidori-gpu)([<=>~!;[:space:]]|$)' requirements.txt \
+    > /tmp/requirements-base.txt \
+    && pip install -r /tmp/requirements-base.txt
 
-# 2. Install / lengkapi dependencies dari wheelhouse
+# Tahap 2: Install torch dan chidori-gpu dari wheelhouse
 RUN --mount=from=wheelhouse,target=/wheelhouse \
-    pip install --find-links=/wheelhouse -r requirements.txt
+    pip install --no-index --find-links=/wheelhouse \
+    torch chidori-gpu
 
-# Copy source code aplikasi
+# Copy source code
 COPY . .
 
-# Create required directories
 RUN mkdir -p /app/staticfiles /app/media
 
 EXPOSE 8000
 
-# Default command
 CMD ["gunicorn", "config.wsgi:application", \
      "--bind", "0.0.0.0:8000", \
      "--workers", "2", \
