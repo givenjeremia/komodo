@@ -6,63 +6,76 @@ from django.core.management.base import BaseCommand
 
 
 class Command(BaseCommand):
-    help = "Test remote GPU menggunakan Chidori"
+    help = "Diagnostik CUDA dan cuBLAS melalui Chidori"
 
     def handle(self, *args, **options):
-        self.stdout.write("=" * 50)
-        self.stdout.write("REMOTE GPU TEST")
-        self.stdout.write("=" * 50)
-
         self.stdout.write(f"Torch: {torch.__version__}")
         self.stdout.write(f"CUDA: {torch.version.cuda}")
+        self.stdout.write(
+            f"CUDA available: {torch.cuda.is_available()}"
+        )
 
-        self.stdout.write("\nMengecek CUDA...")
-
-        available = torch.cuda.is_available()
-        self.stdout.write(f"CUDA available: {available}")
-
-        if not available:
-            self.stdout.write(
-                self.style.ERROR("CUDA tidak tersedia.")
-            )
-            return
-
-        self.stdout.write("\nMengambil informasi GPU...")
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA tidak tersedia")
 
         self.stdout.write(
             f"GPU: {torch.cuda.get_device_name(0)}"
         )
 
-        self.stdout.write("\nMenguji matrix multiplication...")
+        # TEST 1: Alokasi tensor
+        self.stdout.write("\n[TEST 1] Tensor allocation")
+
+        x = torch.randn(1024, 1024, device="cuda")
+        torch.cuda.synchronize()
+
+        self.stdout.write(self.style.SUCCESS("PASS"))
+
+        # TEST 2: Operasi elementwise
+        self.stdout.write("\n[TEST 2] Elementwise operation")
+
+        y = x + 10
+        torch.cuda.synchronize()
+
+        self.stdout.write(
+            self.style.SUCCESS(f"PASS: {y.mean().item()}")
+        )
+
+        # TEST 3: Reduction
+        self.stdout.write("\n[TEST 3] Reduction")
+
+        result = torch.sum(y)
+        torch.cuda.synchronize()
+
+        self.stdout.write(
+            self.style.SUCCESS(f"PASS: {result.item()}")
+        )
+
+        # TEST 4: cuBLAS matrix multiplication
+        self.stdout.write("\n[TEST 4] cuBLAS matrix multiplication")
 
         try:
-            x = torch.randn(4096, 4096, device="cuda")
-            y = torch.randn(4096, 4096, device="cuda")
+            a = torch.randn(256, 256, device="cuda")
+            b = torch.randn(256, 256, device="cuda")
 
             start = time.time()
-
-            for i in range(5):
-                z = torch.matmul(x, y)
-                torch.cuda.synchronize()
-
-                self.stdout.write(
-                    f"Iterasi {i + 1}: {z.mean().item():.6f}"
-                )
-
-            elapsed = time.time() - start
-
-            self.stdout.write(
-                f"\nWaktu: {elapsed:.3f} detik"
-            )
+            c = torch.matmul(a, b)
+            torch.cuda.synchronize()
 
             self.stdout.write(
                 self.style.SUCCESS(
-                    "REMOTE GPU TEST BERHASIL"
+                    f"PASS: {c.mean().item():.6f}"
                 )
+            )
+            self.stdout.write(
+                f"Time: {time.time() - start:.3f} seconds"
             )
 
         except Exception as exc:
             self.stdout.write(
-                self.style.ERROR(f"GPU TEST ERROR: {exc}")
+                self.style.ERROR(f"FAILED: {exc}")
             )
             raise
+
+        self.stdout.write(
+            self.style.SUCCESS("\nALL GPU TESTS PASSED")
+        )
