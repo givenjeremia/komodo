@@ -5,7 +5,7 @@ services:
       context: .
       dockerfile: Dockerfile
       additional_contexts:
-        wheelhouse: /opt/komodo-wheelhouse
+        wheelhouse: /opt/komodo-wheelhouse-cu130
 
     container_name: komodo_web
     restart: unless-stopped
@@ -40,7 +40,7 @@ services:
       context: .
       dockerfile: Dockerfile
       additional_contexts:
-        wheelhouse: /opt/komodo-wheelhouse
+        wheelhouse: /opt/komodo-wheelhouse-cu130
 
     container_name: komodo_worker
     restart: unless-stopped

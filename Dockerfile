@@ -26,7 +26,7 @@ RUN grep -viE '^[[:space:]]*(torch|chidori-gpu)([<=>~!;[:space:]]|$)' requiremen
 # Tahap 2: Install torch dan chidori-gpu dari wheelhouse
 RUN --mount=from=wheelhouse,target=/wheelhouse \
     pip install --no-index --find-links=/wheelhouse \
-    torch chidori-gpu
+    torch==2.14.1 chidori-gpu==0.1.5
 
 # Copy source code
 COPY . .
